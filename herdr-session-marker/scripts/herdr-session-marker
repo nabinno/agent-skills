@@ -357,6 +357,43 @@ edit_grouped_hooks() {
   ' "$file" >"$tmp" && mv "$tmp" "$file"
 }
 
+# Install/uninstall our Antigravity CLI statusLine in one settings.json.
+# Preserves any existing user statusLine.command via --wrap-b64.
+edit_agy_statusline() {
+  local f="$1" mode="$2" tmp cur_cmd wrap_b64="" sl_cmd orig_cmd
+  if [ -f "$f" ]; then cp "$f" "$f.bak-herdr-session-marker"; else echo '{}' >"$f"; fi
+  cur_cmd="$(jq -r '.statusLine.command // empty' "$f" 2>/dev/null)"
+  if [ "$mode" = install ]; then
+    case "$cur_cmd" in
+      *"$HOOK_NAME"*"--wrap-b64 "*)
+        wrap_b64="${cur_cmd#*--wrap-b64 }"
+        wrap_b64="${wrap_b64%% *}" ;;
+      "" | *"$HOOK_NAME"*) ;;
+      *)
+        wrap_b64="$(printf '%s' "$cur_cmd" | base64 -w0 2>/dev/null || printf '%s' "$cur_cmd" | base64 | tr -d '\n')" ;;
+    esac
+    sl_cmd="$SELF statusline agy"
+    [ -n "$wrap_b64" ] && sl_cmd="$sl_cmd --wrap-b64 $wrap_b64"
+    tmp="$(mktemp)"
+    jq --arg cmd "$sl_cmd" '.statusLine = {type: "command", command: $cmd, enabled: true}' "$f" >"$tmp" && mv "$tmp" "$f"
+    echo "$mode: $f"
+  else
+    case "$cur_cmd" in
+      *"$HOOK_NAME"*)
+        tmp="$(mktemp)"
+        if [[ "$cur_cmd" == *"--wrap-b64 "* ]]; then
+          wrap_b64="${cur_cmd#*--wrap-b64 }"
+          wrap_b64="${wrap_b64%% *}"
+          orig_cmd="$(printf '%s' "$wrap_b64" | base64 -d 2>/dev/null || true)"
+          jq --arg cmd "$orig_cmd" '.statusLine.command = $cmd' "$f" >"$tmp" && mv "$tmp" "$f"
+        else
+          jq '.statusLine = {type: "", command: "", enabled: (.statusLine.enabled // true)}' "$f" >"$tmp" && mv "$tmp" "$f"
+        fi
+        echo "$mode: $f" ;;
+    esac
+  fi
+}
+
 install_all() {
   local mode="$1" d f
   command -v jq >/dev/null 2>&1 || die "jq is required"
@@ -411,43 +448,16 @@ install_all() {
 
   # Antigravity CLI statusLine: runs on startup, /clear, /new, /resume, and state
   # updates with token counts and agent_state, which catches empty sessions that
-  # SessionStart misses. Preserves any existing user statusLine.command via --wrap-b64.
-  d="${ANTIGRAVITY_CLI_DATA_DIR:-$HOME/.gemini/antigravity-cli}"
-  if [ -d "$d" ]; then
-    f="$d/settings.json"
-    if [ -f "$f" ]; then cp "$f" "$f.bak-herdr-session-marker"; else echo '{}' >"$f"; fi
-    local cur_cmd wrap_b64="" sl_cmd orig_cmd tmp
-    cur_cmd="$(jq -r '.statusLine.command // empty' "$f" 2>/dev/null)"
-    if [ "$mode" = install ]; then
-      case "$cur_cmd" in
-        *"$HOOK_NAME"*"--wrap-b64 "*)
-          wrap_b64="${cur_cmd#*--wrap-b64 }"
-          wrap_b64="${wrap_b64%% *}" ;;
-        "" | *"$HOOK_NAME"*) ;;
-        *)
-          wrap_b64="$(printf '%s' "$cur_cmd" | base64 -w0 2>/dev/null || printf '%s' "$cur_cmd" | base64 | tr -d '\n')" ;;
-      esac
-      sl_cmd="$SELF statusline agy"
-      [ -n "$wrap_b64" ] && sl_cmd="$sl_cmd --wrap-b64 $wrap_b64"
-      tmp="$(mktemp)"
-      jq --arg cmd "$sl_cmd" '.statusLine = {type: "command", command: $cmd, enabled: true}' "$f" >"$tmp" && mv "$tmp" "$f"
-      echo "$mode: $f"
-    else
-      case "$cur_cmd" in
-        *"$HOOK_NAME"*)
-          tmp="$(mktemp)"
-          if [[ "$cur_cmd" == *"--wrap-b64 "* ]]; then
-            wrap_b64="${cur_cmd#*--wrap-b64 }"
-            wrap_b64="${wrap_b64%% *}"
-            orig_cmd="$(printf '%s' "$wrap_b64" | base64 -d 2>/dev/null || true)"
-            jq --arg cmd "$orig_cmd" '.statusLine.command = $cmd' "$f" >"$tmp" && mv "$tmp" "$f"
-          else
-            jq '.statusLine = {type: "", command: "", enabled: (.statusLine.enabled // true)}' "$f" >"$tmp" && mv "$tmp" "$f"
-          fi
-          echo "$mode: $f" ;;
-      esac
-    fi
-  fi
+  # SessionStart misses. Wrapper setups (bwrap --bind ~/.gemini-<acct> ~/.gemini)
+  # make agy read ~/.gemini-<acct>/antigravity-cli/settings.json instead, so
+  # every such per-account directory needs the entry too.
+  local agy_dirs=("${ANTIGRAVITY_CLI_DATA_DIR:-$HOME/.gemini/antigravity-cli}")
+  for d in "$HOME"/.gemini-*/antigravity-cli; do
+    [ -d "$d" ] && agy_dirs+=("$d")
+  done
+  for d in "${agy_dirs[@]}"; do
+    [ -d "$d" ] && edit_agy_statusline "$d/settings.json" "$mode"
+  done
 }
 
 # ---------------------------------------------------------------- main

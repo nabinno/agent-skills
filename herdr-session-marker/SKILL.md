@@ -30,7 +30,7 @@ This registers `"$S" hook <agent>` in each CLI and backs up each edited file to 
 | Claude Code | `settings.json` in `$CLAUDE_CONFIG_DIR`, `~/.claude-bedrock`, `~/.claude` (those that exist) | `SessionStart`, `UserPromptSubmit` |
 | Codex | `${CODEX_HOME:-~/.codex}/hooks.json` | `SessionStart`, `UserPromptSubmit` |
 | Grok | `${GROK_HOME:-~/.grok}/hooks/herdr-session-marker.json` | `SessionStart`, `UserPromptSubmit` |
-| Antigravity CLI | `~/.gemini/config/hooks.json` (`herdr-session-marker`) & `~/.gemini/antigravity-cli/settings.json` (`statusLine`) | `PreInvocation` + `statusLine` (startup, `/clear`, `/new`, `/resume`) |
+| Antigravity CLI | `~/.gemini/config/hooks.json` (`herdr-session-marker`) & `antigravity-cli/settings.json` (`statusLine`) in `~/.gemini` and every `~/.gemini-*` (per-account dirs that a `bwrap --bind ~/.gemini-<acct> ~/.gemini` wrapper swaps in) | `PreInvocation` + `statusLine` (startup, `/clear`, `/new`, `/resume`) |
 
 The hook maps events to marks:
 
