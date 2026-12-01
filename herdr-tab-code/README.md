@@ -37,3 +37,7 @@ S=~/.ghq.d/src/github.com/nabinno/agent-skills/herdr-tab-code/scripts/herdr-tab-
 - Optional: [herdr-session-marker](../herdr-session-marker/README.md). If its ○/● marks are in use, they are refreshed with the new tab names.
 
 Numbering rules and limits are in `SKILL.md`.
+
+## Automatic
+
+`scripts/herdr-tab-code-watch` runs `apply` in the background whenever a tab is created, renamed, moved, or closed (Herdr `events.subscribe`). Start it from `~/.zsh.d/init.zsh` when `HERDR_ENV` is set; it keeps a single instance via flock.

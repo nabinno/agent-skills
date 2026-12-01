@@ -53,8 +53,19 @@ Tell the user about any skipped tab and offer a fix: close or merge tabs, or ren
 
 Go to shows the pane name before the tab name, and herdr-session-marker sets pane names to `<tab label> ○/●`. After `apply` or `strip`, the script re-applies each pane's current mark through that skill's `set`, so the label shows the new number. That covers non-Claude panes too, which `sync` would skip. If herdr-session-marker is not next to this skill, this step is skipped.
 
+## Automatic (background watcher)
+
+`scripts/herdr-tab-code-watch` subscribes to Herdr's `events.subscribe` (`tab.created`, `tab.renamed`, `tab.moved`, `tab.closed`) and runs `apply` after a short debounce. It is single-instance (flock on `~/.config/herdr/herdr-tab-code-watch.lock`) and reconnects after a server restart. `~/.zsh.d/init.zsh` starts it from any shell inside Herdr (`HERDR_ENV` set).
+
+```bash
+pgrep -fa herdr-tab-code-watch   # running?
+pkill -f herdr-tab-code-watch    # stop (restarts on the next new shell in Herdr)
+```
+
+To disable permanently, remove the `herdr-tab-code` block from `~/.zsh.d/init.zsh`.
+
 ## Limits
 
 - Search is fuzzy, so `ca` can also match other rows whose names contain `c` then `a`. Check that the intended tab comes first; if not, change the separator (for example `CA:cc2`) in the script.
 - A tab whose own name starts with two capital letters and a space (e.g. `OK foo`) is read as already prefixed, and those two letters are replaced.
-- New tabs get no code until `apply` runs again.
+- Without the watcher below, new tabs get no code until `apply` runs again.
