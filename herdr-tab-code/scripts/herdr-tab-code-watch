@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""herdr-tab-code-watch — re-run `herdr-tab-code apply` in the background
+whenever a Herdr tab is created, renamed, moved, or closed.
+
+Single instance (flock). Reconnects if the Herdr server restarts. Events are
+debounced; the rename that `apply` itself causes triggers one more run, which
+finds nothing to change and ends the loop.
+
+Usage: herdr-tab-code-watch            (foreground; start with nohup/&)
+"""
+import fcntl, json, os, select, socket, subprocess, sys, time
+
+DIR = os.path.dirname(os.path.realpath(__file__))
+APPLY = os.path.join(DIR, "herdr-tab-code")
+SOCK = os.environ.get("HERDR_SOCKET_PATH") or os.path.expanduser("~/.config/herdr/herdr.sock")
+LOCK = os.path.expanduser("~/.config/herdr/herdr-tab-code-watch.lock")
+EVENTS = ["tab.created", "tab.renamed", "tab.moved", "tab.closed"]
+DEBOUNCE = 0.8
+
+
+def run_apply():
+    subprocess.run([APPLY, "apply"], stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, env={**os.environ, "HERDR_ENV": "1"})
+
+
+def watch():
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(SOCK)
+    req = {"id": "tab-code-watch", "method": "events.subscribe",
+           "params": {"subscriptions": [{"type": t} for t in EVENTS]}}
+    s.sendall((json.dumps(req) + "\n").encode())
+    buf, pending = b"", None
+    while True:
+        timeout = None if pending is None else max(0, pending - time.monotonic())
+        r, _, _ = select.select([s], [], [], timeout)
+        if r:
+            data = s.recv(65536)
+            if not data:
+                return
+            buf += data
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                if b"subscription_started" in line:
+                    continue
+                if line.strip():
+                    pending = time.monotonic() + DEBOUNCE
+        elif pending is not None:
+            pending = None
+            run_apply()
+
+
+def main():
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(0)  # already running
+    while True:
+        try:
+            watch()
+        except OSError:
+            pass
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()
