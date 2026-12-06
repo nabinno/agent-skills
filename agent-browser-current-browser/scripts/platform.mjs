@@ -6,6 +6,7 @@
 // "linux" in both cases.
 
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -155,9 +156,41 @@ function spawnDetachedWindows(execPath, args) {
   return { pid };
 }
 
+// Under a Linux systemd user service (e.g. a oneshot timer with the default
+// KillMode=control-group), a plain detached child stays in the caller's cgroup
+// and gets killed as soon as that service exits. Launch it in its own transient
+// user service so it outlives the caller, matching Win32_Process.Create above.
+function spawnDetachedSystemd(execPath, args) {
+  if (process.env.CB_NO_SYSTEMD_RUN === "1") return null;
+  const unit = `cb-detached-${process.pid}-${randomBytes(4).toString("hex")}`;
+  const runArgs = [
+    "--user",
+    "--collect",
+    "--quiet",
+    "--service-type=exec",
+    `--unit=${unit}`,
+    "--description=cb detached helper",
+  ];
+  if (process.env.CB_HUB_LOG) runArgs.push(`--setenv=CB_HUB_LOG=${process.env.CB_HUB_LOG}`);
+  runArgs.push("--", execPath, ...args);
+  const started = spawnSync("systemd-run", runArgs, { encoding: "utf8", timeout: 10_000 });
+  if (started.error || started.status !== 0) return null;
+  const shown = spawnSync("systemctl", ["--user", "show", "-p", "MainPID", "--value", `${unit}.service`], {
+    encoding: "utf8",
+    timeout: 5_000,
+  });
+  const pid = Number((shown.stdout ?? "").trim());
+  // If systemd-run succeeded but the unit already exited and was collected, MainPID is 0.
+  return { pid: Number.isInteger(pid) && pid > 0 ? pid : -1 };
+}
+
 // Start a process that outlives this command. logFile is opened by the child.
 export function spawnDetached(execPath, args) {
   if (process.platform === "win32") return spawnDetachedWindows(execPath, args);
+  if (process.platform === "linux") {
+    const unit = spawnDetachedSystemd(execPath, args);
+    if (unit) return unit;
+  }
   const child = spawn(execPath, args, { detached: true, stdio: "ignore" });
   child.unref();
   return { pid: child.pid };

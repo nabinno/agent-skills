@@ -328,8 +328,14 @@ function shutdown(code) {
   } catch {}
   process.exit(code);
 }
-process.on("SIGTERM", () => shutdown(0));
-process.on("SIGINT", () => shutdown(0));
+process.on("SIGTERM", () => {
+  log("received SIGTERM; exiting");
+  shutdown(0);
+});
+process.on("SIGINT", () => {
+  log("received SIGINT; exiting");
+  shutdown(0);
+});
 // cb starts the hub with stdio ignored, so a crash is only visible in the log file.
 for (const event of ["uncaughtException", "unhandledRejection"]) {
   process.on(event, (err) => {

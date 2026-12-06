@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { run, chromeWebSocketUrl, pidAlive } from "./platform.mjs";
+import { run, chromeWebSocketUrl, pidAlive, spawnDetached } from "./platform.mjs";
 
 test("native execution preserves arguments, input, exit codes and timeout", () => {
   const args = ["日本語", "", 'a"b', "a&b", "%PATH%", "!test!", "C:\\space path\\"];
@@ -69,5 +69,17 @@ test("DevToolsActivePort validates port and browser path", () => {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("spawnDetached starts a live process that can be signaled", () => {
+  const { pid } = spawnDetached(process.execPath, ["-e", "setTimeout(() => {}, 10000)"]);
+  assert.ok(Number.isInteger(pid) && pid > 0, `expected positive pid, got ${pid}`);
+  try {
+    assert.equal(pidAlive(pid), true);
+  } finally {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {}
   }
 });
