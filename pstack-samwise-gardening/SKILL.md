@@ -1,11 +1,11 @@
 ---
-name: samwise-gardening
+name: pstack-samwise-gardening
 description: >-
   Run one "gardening" pass over a repository: find the weeds that hurt
   determinism (repeated mistakes, restating comments, unstructured
   agent-facing text, lint suppressions, duplicate helpers, workarounds) and
   turn every weed you pull into a rule so it can't grow back. Self-contained;
-  works on any LLM CLI and on company repos with no external service. Goes
+  works on any LLM CLI with no external service. Goes
   deeper when the pstack plugin is installed on the host. Use for "garden this
   repo", "samwise pass", "コードを手入れして", "決定論を上げて", or a review that
   should leave lasting checks instead of one-off comments.

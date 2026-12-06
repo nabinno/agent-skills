@@ -1,4 +1,4 @@
-# samwise-gardening
+# pstack-samwise-gardening
 
 Run one **gardening pass** over a repository: find the weeds that hurt
 determinism and turn every weed you pull into a rule so it can't grow back. The
