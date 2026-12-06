@@ -18,10 +18,8 @@ weed you pull becomes a rule so it can't grow back.** A gardening pass makes a
 codebase more deterministic, verifiable, and token-efficient for agents.
 
 This skill is a local adaptation of poteto's `samwise` Grok Bot, which runs on
-the pstack plugin. The original is a hosted Grok Bot and needs Grok Bot access
-to an org; this version runs entirely inside your CLI so it is safe on company
-repositories, and it reuses pstack when pstack happens to be installed. See the
-credit in this folder's README.
+the pstack plugin. It runs entirely inside your CLI with no hosted service, and
+reuses pstack when pstack is installed. See the credit in this folder's README.
 
 ## Before the pass
 
@@ -30,7 +28,7 @@ credit in this folder's README.
 2. Say what the pass will touch before the costly parts (verification runs,
    formal models, wide sweeps). Name roughly how many weeds you expect.
 3. Keep everything inside this machine and this repo. Do not send code,
-   diffs, or history to any external service. No "add to Grok Bot" step.
+   diffs, or history to any external service.
 4. Repo reading (git history, call sites, cross-file impact): if your host
    offers background subagents or a worktree, offload the wide reading to one
    so the main thread stays responsive, and tell the subagent "do not edit
@@ -115,8 +113,7 @@ generation). This is enrichment; the pass above stands on its own without it.
 - One small, verifiable PR per weed. Each PR pulls a weed **and** adds the rule
   that stops it regrowing.
 - Open PRs with your host's forge command (e.g. `gh pr create`).
-- **Never merge your own PRs without the repo owner's approval.** This is
-  firm on company repos.
+- **Never merge your own PRs without the repo owner's approval.**
 
 ## Report
 

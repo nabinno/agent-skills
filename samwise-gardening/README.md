@@ -5,8 +5,8 @@ determinism and turn every weed you pull into a rule so it can't grow back. The
 pass leaves a codebase more deterministic, verifiable, and token-efficient for
 agents — lasting checks instead of one-off review comments.
 
-Self-contained: it runs entirely inside your LLM CLI with no external service,
-so it is safe on company repositories. When the [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+Self-contained: it runs entirely inside your LLM CLI with no external service.
+When the [pstack](https://github.com/cursor/plugins/tree/main/pstack)
 plugin is installed on the host, the skill reads pstack's skills by path to go
 deeper (class detection, blinded ablation evals, formal-verification skill
 generation); without pstack it runs the inlined method and still works on every
@@ -44,4 +44,4 @@ Adapted from poteto's (Lauren Tan, [@poteto](https://x.com/poteto)) `samwise`
 Grok Bot, which runs on pstack. pstack is MIT-licensed
 ([cursor/plugins](https://github.com/cursor/plugins)). The original `samwise`
 is a hosted Grok Bot (`x.ai/bot/...`); this is a local, CLI-portable adaptation
-for use on repositories that can't be exposed to a hosted bot.
+that runs without a hosted service.
