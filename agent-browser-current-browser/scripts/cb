@@ -122,14 +122,26 @@ function startHub() {
     process.stderr.write(
       'cb: connecting to Chrome. If Chrome asks "Allow remote debugging?", allow it once; cb reuses this connection from now on.\n',
     );
-    while (Date.now() < deadline) {
-      const h = readHub();
-      if (h) return h;
-      if (!pidAlive(child.pid))
-        die(`Chrome refused the connection (permission dialog denied, dismissed or timed out?). See ${HUB_LOG}`);
-      sleepSync(300);
+    let ready = false;
+    try {
+      while (Date.now() < deadline) {
+        const h = readHub();
+        if (h) {
+          ready = true;
+          return h;
+        }
+        if (!pidAlive(child.pid))
+          die(`Chrome refused the connection (permission dialog denied, dismissed or timed out?). See ${HUB_LOG}`);
+        sleepSync(300);
+      }
+      die("timed out waiting for Chrome's remote-debugging permission");
+    } finally {
+      if (!ready && pidAlive(child.pid)) {
+        try {
+          process.kill(child.pid, "SIGTERM");
+        } catch {}
+      }
     }
-    die("timed out waiting for Chrome's remote-debugging permission");
   } finally {
     fs.closeSync(lock);
     fs.rmSync(HUB_LOCK, { force: true });
