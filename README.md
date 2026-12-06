@@ -51,6 +51,7 @@ exist with the same name.
 - [herdr-tab-code](herdr-tab-code/README.md) — prefix Herdr tab names with two-letter codes (`AA`, `AB`, `CA` …) to jump from Go to with `/` + two letters.
 - [wsl-clipboard-bridge](wsl-clipboard-bridge/README.md) — copy and paste between WSL2 and the Windows clipboard, including Japanese text.
 - [agent-plugin-fanout](agent-plugin-fanout/README.md) — install one official marketplace plugin on Claude Code, Codex, Grok Build, and Antigravity.
+- [pstack-samwise-gardening](pstack-samwise-gardening/README.md) — run a gardening pass over a repository and turn every weed pulled into a rule so it can't grow back (deeper with pstack).
 
 ## License
 
