@@ -36,7 +36,11 @@ link_skill() {
     echo "skip $link (exists and is not a symlink managed by this script)" >&2
     return
   fi
-  if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$(readlink -f "$skill_dir")" ]; then
+  if [ -L "$link" ]; then
+    if [ "$(readlink -f "$link")" = "$(readlink -f "$skill_dir")" ]; then
+      return
+    fi
+    echo "skip $link (symlink is not managed by this script)" >&2
     return
   fi
   ln -sfn "$skill_dir" "$link"
