@@ -11,6 +11,9 @@
 //   cb new --own-group [TITLE] [--profile Work] [--new-window]
 //                                            scope = a new group created for this agent
 //                                            (in the profile's last used window, or a new one)
+//   cb ensure <name> [new options]           idempotent: reuse <name> if its daemon is
+//                                            alive, else create it (for a fixed, reusable
+//                                            session name, e.g. from a Terraform provider)
 //   cb profiles                              profiles, cb-bridge status and tab groups
 //   cb install-bridge                        copy cb-bridge for "Load unpacked"
 //   cb hub [status|start|stop]               the shared Chrome connection (see cb-hub.mjs)
@@ -41,6 +44,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bridgeDir, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached } from "./platform.mjs";
+import { SESSION_RE, ensureDecision } from "./cb-session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE_DIR = path.resolve(HERE, "../cb-bridge");
@@ -56,7 +60,6 @@ const HUB_STATE = path.join(CACHE_DIR, "hub.json");
 const HUB_LOG = path.join(CACHE_DIR, "hub.log");
 const HUB_LOCK = path.join(CACHE_DIR, "hub.lock");
 const HUB_WAIT_MS = 150_000;
-const SESSION_RE = /^cb-[A-Za-z0-9_-]+$/;
 const BRIDGE_MIN_VERSION = [0, 2, 0];
 const versionOk = (v) => {
   const a = String(v).split(".").map(Number);
@@ -526,9 +529,9 @@ function parseNewArgs(argv) {
   return o;
 }
 
-async function cmdNew(argv) {
+async function cmdNew(argv, forcedSession) {
   const o = parseNewArgs(argv);
-  const session = `cb-${new Date().toISOString().replace(/\D/g, "").slice(4, 14)}-${randomBytes(3).toString("hex")}`;
+  const session = forcedSession ?? `cb-${new Date().toISOString().replace(/\D/g, "").slice(4, 14)}-${randomBytes(3).toString("hex")}`;
   cdpUrl();
 
   const unscoped = async (note) => {
@@ -609,6 +612,31 @@ async function cmdNew(argv) {
   } finally {
     env.cdp.close();
   }
+}
+
+// `cb ensure <name> [new options]`: idempotent named session. If <name>'s
+// daemon is alive, reuse it (print the name and stop); otherwise create it under
+// that exact name (same work as `cb new`). Lets a short-lived caller — e.g. a
+// Terraform provider process per plan/apply — reattach across runs by a fixed
+// name instead of capturing the random name `cb new` returns. Options are only
+// applied when it creates; on reuse they are ignored (the live session's
+// existing scope wins).
+async function cmdEnsure(argv) {
+  const [name, ...opts] = argv;
+  if (!name || name.startsWith("-")) die("usage: cb ensure <name> [new options]");
+  const d = ensureDecision(name, {
+    stateExists: fs.existsSync(statePath(name)),
+    daemonLive: daemonAlive(socketDir(), name),
+  });
+  if (!d.ok) die(`${d.reason}; create one with 'cb new'`);
+  if (d.reuse) {
+    console.log(name);
+    return;
+  }
+  // A stale state file with no live daemon would make loadState accept a dead
+  // session; clear it so cmdNew starts clean under the requested name.
+  releaseState(name);
+  await cmdNew(opts, name);
 }
 
 async function cmdProfiles() {
@@ -931,6 +959,7 @@ try {
     const src = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n");
     console.log(src.slice(1, src.findIndex((l) => l.startsWith("import"))).map((l) => l.replace(/^\/\/ ?/, "")).join("\n").trim());
   } else if (first === "new") await cmdNew(rest);
+  else if (first === "ensure") await cmdEnsure(rest);
   else if (first === "profiles" || first === "groups") await cmdProfiles();
   else if (first === "install-bridge") cmdInstallBridge();
   else if (first === "hub") cmdHub(rest[0]);
