@@ -52,6 +52,8 @@ exist with the same name.
 - [wsl-clipboard-bridge](wsl-clipboard-bridge/README.md) — copy and paste between WSL2 and the Windows clipboard, including Japanese text.
 - [agent-plugin-fanout](agent-plugin-fanout/README.md) — install one official marketplace plugin on Claude Code, Codex, Grok Build, and Antigravity.
 - [pstack-samwise-gardening](pstack-samwise-gardening/README.md) — run a gardening pass over a repository and turn every weed pulled into a rule so it can't grow back (deeper with pstack).
+- [terraform-provider-browser-adapter-generator](terraform-provider-browser-adapter-generator/README.md) — explore a SaaS admin UI in the current browser and write the first terraform-provider-browser adapter (YAML) for its API-less settings.
+- [terraform-provider-browser-adapter-maintainer](terraform-provider-browser-adapter-maintainer/README.md) — repair a terraform-provider-browser adapter after the SaaS UI drifts, patching only the broken steps.
 
 ## License
 
