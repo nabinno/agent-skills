@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SESSION_RE, isValidSession, ensureDecision } from "./cb-session.mjs";
+import { SESSION_RE, isValidSession, ensureDecision, withPrefix } from "./cb-session.mjs";
 
 test("session name validation matches cb's rule", () => {
   for (const ok of ["cb-1208074227-e31bb9", "cb-tf-freee", "cb-a_b-C9"]) {
@@ -12,17 +12,31 @@ test("session name validation matches cb's rule", () => {
   }
 });
 
-test("ensure reuses only when a state file and a live daemon both exist", () => {
+const probe = (stateExists, daemonLive) => () => ({ stateExists, daemonLive });
+
+test("ensure reuses a live session, revives an idled-out one, and creates when there is no state", () => {
   const name = "cb-tf-freee";
-  assert.deepEqual(ensureDecision(name, { stateExists: true, daemonLive: true }), { ok: true, reuse: true });
-  // create (not reuse) when either fact is missing
-  assert.deepEqual(ensureDecision(name, { stateExists: true, daemonLive: false }), { ok: true, reuse: false });
-  assert.deepEqual(ensureDecision(name, { stateExists: false, daemonLive: true }), { ok: true, reuse: false });
-  assert.deepEqual(ensureDecision(name, { stateExists: false, daemonLive: false }), { ok: true, reuse: false });
+  assert.deepEqual(ensureDecision(name, probe(true, true)), { ok: true, name, reuse: true, revive: false });
+  // daemon ended by --idle-timeout but the state (and its tab) is still there
+  assert.deepEqual(ensureDecision(name, probe(true, false)), { ok: true, name, reuse: true, revive: true });
+  // no state: create, whether or not a stray daemon is around
+  assert.deepEqual(ensureDecision(name, probe(false, true)), { ok: true, name, reuse: false, revive: false });
+  assert.deepEqual(ensureDecision(name, probe(false, false)), { ok: true, name, reuse: false, revive: false });
 });
 
-test("ensure rejects an invalid session name before touching the filesystem", () => {
-  const d = ensureDecision("not valid", { stateExists: true, daemonLive: true });
+test("ensure adds the cb- prefix when missing and probes the prefixed name", () => {
+  assert.equal(withPrefix("pr98"), "cb-pr98");
+  assert.equal(withPrefix("cb-pr98"), "cb-pr98");
+  const seen = [];
+  const d = ensureDecision("pr98", (s) => (seen.push(s), { stateExists: true, daemonLive: true }));
+  assert.deepEqual(d, { ok: true, name: "cb-pr98", reuse: true, revive: false });
+  assert.deepEqual(seen, ["cb-pr98"]);
+});
+
+test("ensure rejects an unusable session name before touching the filesystem", () => {
+  let probed = false;
+  const d = ensureDecision("not valid", () => ((probed = true), { stateExists: true, daemonLive: true }));
   assert.equal(d.ok, false);
-  assert.match(d.reason, /cb-xxxx/);
+  assert.match(d.reason, /letters, digits/);
+  assert.equal(probed, false);
 });
