@@ -92,7 +92,7 @@ $CB new                                   # -> prints e.g. cb-1109233337-daed4a;
 $CB cb-1109233337-daed4a open "https://example.com"
 $CB cb-1109233337-daed4a snapshot -i -c
 $CB cb-1109233337-daed4a click @e3
-$CB cb-1109233337-daed4a done             # detach; the tabs stay open for the user to review
+$CB cb-1109233337-daed4a done             # only when asked / finished with the group; tabs stay open
 ```
 
 Defaults:
@@ -108,13 +108,30 @@ Defaults:
   opened — use it only when the user asks for cleanup.
 
 Rules:
-- Run `cb new` **once per task** and reuse the printed name **literally** in
-  every later command. Each tool call is a fresh shell, so `export
-  AGENT_BROWSER_SESSION=...` does not persist; and don't derive it from cwd
-  (`session id --scope worktree`) — parallel agents often share a cwd and
-  would collide on the same name.
-- If you spawn subagents that use the browser, have each run its own
-  `cb new`; never hand one session name to two concurrent workers.
+- **One session per chat, kept for the whole chat.** At the first browser
+  step, run `$CB ensure <name> [new options]` with a name you pick, unique
+  to this chat (e.g. `pr98-3f9a`; `cb-` is added when missing and the real
+  name is printed), and reuse the printed name **literally** in every later
+  command and turn. Each tool call is a fresh shell, so `export
+  AGENT_BROWSER_SESSION=...` does not persist; and don't derive the name from
+  cwd (`session id --scope worktree`) — parallel agents often share a cwd and
+  would collide on the same name. (`cb new` still works and prints a random
+  name; use it when you do not need to re-attach by name.)
+- **Do not call `done` while the chat goes on.** The session's daemon ends by
+  itself after `CB_IDLE_TIMEOUT` without commands (default `2h`), so there is
+  nothing to clean up when the chat ends. If it has ended and the chat resumes,
+  the next `$CB <name> …` or `$CB ensure <name>` starts the daemon again on the
+  tab it was bound to — no new tab, so no duplicate. A `done` + new session
+  instead leaves the old tab open next to a new tab with the same URL and
+  title, and cb refuses to act on it ("ambiguous") until the user closes one.
+  Call `done` only when the user asks to detach, or when you really are
+  finished with that tab group. `ensure` options (profile, group) apply only
+  when it creates the session; an existing session keeps its scope. State
+  files of sessions untouched for 14 days are removed.
+- If you spawn subagents that use the browser, give each its own name
+  (`ensure <chat-name>-sub1`, or `cb new`); never hand one session name to two
+  concurrent workers — they would fight over the same tab. Different names
+  are safe: a tab pinned by another session is refused with `tab_locked`.
 - Stay in your pinned tab. Use `open <url>` to navigate it. Use `tab new`
   only if you really need a second tab; leave it open at the end like the
   others (close it with `tab close` only if it's clearly throwaway, e.g. a
@@ -123,8 +140,8 @@ Rules:
   switch into them unless the user asked you to work in a specific existing tab.
 - If a command returns `tab_gone` (the user closed your tab), recover with
   `$CB <name> tab new <url>`; don't fall back to another tab.
-- Always finish with `$CB <name> done` (tabs stay open; no `--close` unless
-  the user asks). Never run `agent-browser close --all`
+- `done` ends a session explicitly (tabs stay open; no `--close` unless the
+  user asks) — see above for when. Never run `agent-browser close --all`
   (cb refuses `--all`), and never use the `default` session.
 - `cb` already bounds each call with Node's spawn timeout (`CB_TIMEOUT`, default 25s);
   raise it for slow pages, e.g. `CB_TIMEOUT=60 $CB <name> wait --load networkidle`.

@@ -13,7 +13,8 @@
 //                                            (in the profile's last used window, or a new one)
 //   cb ensure <name> [new options]           idempotent: reuse <name> if its daemon is
 //                                            alive, else create it (for a fixed, reusable
-//                                            session name, e.g. from a Terraform provider)
+//                                            session name, e.g. from a Terraform provider).
+//                                            "cb-" is added when missing; prints the real name
 //   cb profiles                              profiles, cb-bridge status and tab groups
 //   cb install-bridge                        copy cb-bridge for "Load unpacked"
 //   cb hub [status|start|stop]               the shared Chrome connection (see cb-hub.mjs)
@@ -367,6 +368,11 @@ async function computeScope(env, state) {
 
 // ---------------------------------------------------------------- state
 
+// How long an unused session's daemon lives (agent-browser --idle-timeout syntax).
+const IDLE_TIMEOUT = process.env.CB_IDLE_TIMEOUT || "2h";
+// State files of sessions that nobody touched for this long are deleted.
+const STATE_TTL_MS = 14 * 24 * 3600 * 1000;
+
 const statePath = (s) => path.join(STATE_DIR, `${s}.json`);
 function loadState(s) {
   try {
@@ -436,11 +442,18 @@ function bind(session, targetId, { soft = false } = {}) {
   if (daemonAlive(dir, session)) ab(session, ["close"]); // detach only; tabs stay open
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${session}.target`), JSON.stringify({ targetId, url: "", pinned: true }));
-  const r = ab(session, ["--pin-tab", "connect", cdpUrl()]);
+  // The daemon ends by itself after IDLE_TIMEOUT without commands, so a session
+  // nobody calls `done` on (the chat just ended) does not linger. The state file
+  // keeps the bound tab, and `revive` re-attaches to it on the next use.
+  const r = ab(session, ["--pin-tab", "--idle-timeout", IDLE_TIMEOUT, "connect", cdpUrl()]);
   if (r.code !== 0) die(`connect failed: ${(r.err || r.out).trim()}`);
   const active = abTabs(session).find((x) => x.active);
   if (active?.targetId !== targetId)
     die("agent-browser did not reattach to the requested tab (did its session file format change?)");
+  try {
+    const st = JSON.parse(fs.readFileSync(statePath(session), "utf8"));
+    if (st.bound !== targetId) saveState({ ...st, bound: targetId });
+  } catch {} // no state yet (cmdNew saves it first, so this is only a fresh unscoped bind)
   return true;
 }
 
@@ -614,6 +627,43 @@ async function cmdNew(argv, forcedSession) {
   }
 }
 
+// A session's daemon ends by itself (--idle-timeout), but its state file and
+// tabs stay. Start the daemon again on the tab it was bound to, so a chat that
+// resumes later keeps working in the same tab instead of opening a duplicate.
+// Falls back to another tab in scope, then to a fresh tab in the group.
+async function revive(session, state, env) {
+  if (daemonAlive(socketDir(), session)) return;
+  if (state.mode === "unscoped") {
+    const live = new Set((await env.cdp.send("Target.getTargets")).targetInfos.map((t) => t.targetId));
+    const t = [state.bound, ...(state.created ?? []).map((c) => c.targetId).reverse()].find((x) => x && live.has(x));
+    bind(session, t ?? (await newBackgroundTarget(state)));
+    return;
+  }
+  const scope = await computeScope(env, state);
+  if (!scope.group && state.mode === "group") die(`group "${state.groupTitle}" no longer exists`);
+  const pool = [state.bound, ...[...scope.targets].reverse()].filter((x) => x && scope.targets.has(x) && !scope.ambiguous.has(x));
+  for (const t of pool) if (bind(session, t, { soft: true })) return;
+  await newScopedTab(env, state, scope);
+}
+
+// Drop state files nobody touched for STATE_TTL_MS whose daemon is gone.
+function sweepStates() {
+  let files = [];
+  try {
+    files = fs.readdirSync(STATE_DIR);
+  } catch {
+    return;
+  }
+  for (const f of files) {
+    if (!f.endsWith(".json")) continue;
+    const session = f.slice(0, -".json".length);
+    try {
+      if (Date.now() - fs.statSync(path.join(STATE_DIR, f)).mtimeMs > STATE_TTL_MS && !daemonAlive(socketDir(), session))
+        releaseState(session);
+    } catch {}
+  }
+}
+
 // `cb ensure <name> [new options]`: idempotent named session. If <name>'s
 // daemon is alive, reuse it (print the name and stop); otherwise create it under
 // that exact name (same work as `cb new`). Lets a short-lived caller — e.g. a
@@ -624,19 +674,24 @@ async function cmdNew(argv, forcedSession) {
 async function cmdEnsure(argv) {
   const [name, ...opts] = argv;
   if (!name || name.startsWith("-")) die("usage: cb ensure <name> [new options]");
-  const d = ensureDecision(name, {
-    stateExists: fs.existsSync(statePath(name)),
-    daemonLive: daemonAlive(socketDir(), name),
-  });
-  if (!d.ok) die(`${d.reason}; create one with 'cb new'`);
+  const d = ensureDecision(name, (s) => ({
+    stateExists: fs.existsSync(statePath(s)),
+    daemonLive: daemonAlive(socketDir(), s),
+  }));
+  if (!d.ok) die(d.reason);
   if (d.reuse) {
-    console.log(name);
+    if (d.revive) {
+      const env = await connectAll();
+      try {
+        await revive(d.name, loadState(d.name), env);
+      } finally {
+        env.cdp.close();
+      }
+    }
+    console.log(d.name);
     return;
   }
-  // A stale state file with no live daemon would make loadState accept a dead
-  // session; clear it so cmdNew starts clean under the requested name.
-  releaseState(name);
-  await cmdNew(opts, name);
+  await cmdNew(opts, d.name);
 }
 
 async function cmdProfiles() {
@@ -688,11 +743,21 @@ function releaseState(session) {
 const BLOCKED = new Set(["--all", "--cdp", "--session", "--no-pin-tab", "--auto-connect", "connect"]);
 
 async function cmdSession(session, argv) {
-  if (!SESSION_RE.test(session)) die(`session name must look like cb-xxxx (got '${session}'); create one with 'cb new'`);
+  if (!SESSION_RE.test(session)) die(`'${session}' is not a session name (cb-xxxx); create one with 'cb new' or 'cb ensure <name>'`);
   if (!argv.length) die("missing agent-browser command");
   for (const a of argv) if (BLOCKED.has(a)) die(`'${a}' is not allowed via cb (it would escape this session)`);
   if (argv[0] === "close") die("use 'done' to end the session");
   const state = loadState(session);
+  fs.utimesSync(statePath(session), new Date(), new Date()); // keeps sweepStates away from a session in use
+
+  if (argv[0] !== "done" && !daemonAlive(socketDir(), session)) {
+    const env = await connectAll();
+    try {
+      await revive(session, state, env);
+    } finally {
+      env.cdp.close();
+    }
+  }
 
   if (state.mode === "unscoped") {
     if (argv[0] === "done") {
@@ -955,6 +1020,7 @@ function passthrough(session, argv, exit = true) {
 
 const [first, ...rest] = process.argv.slice(2);
 try {
+  sweepStates();
   if (!first || first === "-h" || first === "--help") {
     const src = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n");
     console.log(src.slice(1, src.findIndex((l) => l.startsWith("import"))).map((l) => l.replace(/^\/\/ ?/, "")).join("\n").trim());
