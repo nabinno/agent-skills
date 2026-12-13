@@ -12,7 +12,7 @@ Why the pane name: in the Go to picker (`prefix+g`), a row's label is the first 
 All commands go through one script:
 
 ```bash
-S=~/.ghq.d/src/github.com/nabinno/agent-skills/herdr-session-marker/scripts/herdr-session-marker
+S=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/herdr/herdr-session-marker/scripts/herdr-session-marker
 ```
 
 First check `HERDR_ENV=1`. Outside Herdr, stop and say so.

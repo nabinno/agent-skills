@@ -13,7 +13,7 @@ The agent runs `scripts/fanout.py` and reports the JSON summary. A community for
 ## Command
 
 ```bash
-python3 ~/.ghq.d/src/github.com/nabinno/agent-skills/agent-plugin-fanout/scripts/fanout.py \
+python3 ~/.ghq.d/src/github.com/nabinno/agent-skills/skills/agent-plugin-fanout/scripts/fanout.py \
   --marketplace cursor/plugins \
   --plugin pstack
 ```
