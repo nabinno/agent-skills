@@ -8,7 +8,7 @@ import tempfile
 
 
 SCRIPT = Path(__file__).with_name("sync.sh")
-SKILL = SCRIPT.parent.parent / "pstack-samwise-gardening"
+SKILL = SCRIPT.parent.parent / "skills" / "pstack" / "pstack-samwise-gardening"
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -24,8 +24,13 @@ with tempfile.TemporaryDirectory() as tmp:
     foreign_link.parent.mkdir(parents=True)
     foreign_link.symlink_to(foreign)
 
+    legacy_link = root / "AGENTS_HOME" / "skills" / SKILL.name
+    legacy_link.parent.mkdir(parents=True)
+    legacy_link.symlink_to(SCRIPT.parent.parent / SKILL.name)
+
     for _ in range(2):
         subprocess.run(["bash", str(SCRIPT)], env=env, check=True, capture_output=True, text=True)
         assert foreign_link.is_symlink() and foreign_link.resolve() == foreign
         managed_link = root / "CLAUDE_HOME" / "skills" / SKILL.name
         assert managed_link.is_symlink() and managed_link.resolve() == SKILL
+        assert legacy_link.is_symlink() and legacy_link.resolve() == SKILL

@@ -19,7 +19,7 @@ Use this when the request is about the browser you already have open (「今開�
 4. Once per Chrome profile, install the companion extension:
 
    ```bash
-   CB=~/.ghq.d/src/github.com/nabinno/agent-skills/agent-browser-current-browser/scripts/cb
+   CB=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/agent-browser/agent-browser-current-browser/scripts/cb
    $CB install-bridge
    ```
 
@@ -35,7 +35,7 @@ The agent runs `cb new` once, reuses the printed session name, and finishes with
 ## Run it yourself
 
 ```bash
-CB=~/.ghq.d/src/github.com/nabinno/agent-skills/agent-browser-current-browser/scripts/cb
+CB=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/agent-browser/agent-browser-current-browser/scripts/cb
 $CB new --own-group "資料確認"
 $CB <printed-name> open "https://example.com"
 $CB <printed-name> snapshot -i
@@ -53,6 +53,6 @@ Node entry point instead. This preserves Unicode, empty arguments, and literal
 percent signs without cmd.exe expansion.
 
 Run the host-layer regression tests with
-`node --test agent-browser-current-browser/scripts/platform.test.mjs` from the repository root.
+`node --test skills/agent-browser/agent-browser-current-browser/scripts/platform.test.mjs` from the repository root.
 
 Do not drive the browser with a bare `agent-browser connect`. That opens another debugging connection and collides with other sessions. Agent rules for profiles, tab groups, and Slack links are in `SKILL.md`.

@@ -25,7 +25,7 @@ WSL2 stdout ◀──wsl-paste── C:\Users\Public\.wsl-paste-dump.txt
 - **Inlining PowerShell through `-Command "..."` gets mangled by the
   invoking shell.** zsh/bash expand `$env:...`-style tokens inside double
   quotes before PowerShell ever sees them (same gotcha documented in the
-  sibling `agent-browser-current-browser` skill). Always write the
+  `agent-browser-current-browser` skill). Always write the
   PowerShell to a small `.ps1` file under `/mnt/c/Users/Public/` and run it
   with `-File`, never `-Command` with interpolated content.
 - **`Get-Clipboard` printed straight to the WSL interop pipe also mangles.**
@@ -42,12 +42,12 @@ Ready-made scripts in `scripts/` handle all of the above:
 
 ```bash
 # Copy text to the Windows clipboard
-~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-copy "貼り付けたいテキスト"
-~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-copy path/to/draft.txt
-echo "貼り付けたいテキスト" | ~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-copy
+~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-copy "貼り付けたいテキスト"
+~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-copy path/to/draft.txt
+echo "貼り付けたいテキスト" | ~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-copy
 
 # Read the Windows clipboard back (e.g. to verify what was copied)
-~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-paste
+~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-paste
 ```
 
 For a long or multi-line draft, prefer `Write`-ing it to a temp file first

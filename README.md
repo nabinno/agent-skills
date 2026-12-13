@@ -7,15 +7,25 @@ instead of copies.
 
 ## Layout
 
-Each top-level directory is one skill:
+Skills live under `skills/`. Related skills are grouped by tool; each skill
+directory keeps the `{tool-name}-{skill-name}` naming pattern.
 
 ```
-<skill-name>/
-  README.md       # what it does and how to run it
-  SKILL.md        # required: frontmatter (name, description) + instructions
-  scripts/        # optional helper scripts
-  references/     # optional extra docs loaded on demand
+skills/
+  agent-browser/
+    agent-browser-current-browser/
+  herdr/
+    herdr-<skill-name>/
+  pstack/
+    pstack-samwise-gardening/
+  terraform-provider-browser/
+    terraform-provider-browser-<skill-name>/
+  agent-plugin-fanout/
+  wsl-clipboard-bridge/
 ```
+
+Each skill directory contains a required `SKILL.md` with frontmatter (`name`,
+`description`), plus a `README.md` and optional `scripts/` or `references/`.
 
 ## Installing into each CLI
 
@@ -32,28 +42,29 @@ This symlinks every skill here into:
 - `~/.gemini/config/skills/<name>` (Antigravity global skills — or `$GEMINI_CONFIG_DIR` if set)
 - `~/.agents/skills/<name>` (shared `.agents` workspace skills — or `$AGENTS_HOME` if set)
 
-Re-run `scripts/sync.sh` after adding a new skill directory. It's idempotent
-and never overwrites a real (non-symlink) directory that happens to already
-exist with the same name.
+Re-run `scripts/sync.sh` after adding or moving a skill directory. It updates
+links from the former root layout and is idempotent. It never overwrites a
+real (non-symlink) directory that happens to already exist with the same name.
 
 ## Adding a new skill
 
-1. `mkdir -p <skill-name>` and write `<skill-name>/SKILL.md` (see any
-   existing skill here for the frontmatter format).
+1. Create `skills/<tool-name>/<tool-name>-<skill-name>/SKILL.md` and write its
+   frontmatter and instructions. For a standalone skill, use
+   `skills/<tool-name>-<skill-name>/SKILL.md`.
 2. `scripts/sync.sh`
 3. Commit and push.
 
 ## Skills
 
-- [agent-browser-current-browser](agent-browser-current-browser/README.md) — drive the Chrome or Edge window already open on Windows, from WSL2.
-- [herdr-session-marker](herdr-session-marker/README.md) — mark each LLM CLI pane fresh (○) or in use (●) in the Herdr Go to picker.
-- [herdr-reorder-tabs](herdr-reorder-tabs/README.md) — reorder tabs in the Herdr session this agent is running in.
-- [herdr-tab-code](herdr-tab-code/README.md) — prefix Herdr tab names with two-letter codes (`AA`, `AB`, `CA` …) to jump from Go to with `/` + two letters.
-- [wsl-clipboard-bridge](wsl-clipboard-bridge/README.md) — copy and paste between WSL2 and the Windows clipboard, including Japanese text.
-- [agent-plugin-fanout](agent-plugin-fanout/README.md) — install one official marketplace plugin on Claude Code, Codex, Grok Build, and Antigravity.
-- [pstack-samwise-gardening](pstack-samwise-gardening/README.md) — run a gardening pass over a repository and turn every weed pulled into a rule so it can't grow back (deeper with pstack).
-- [terraform-provider-browser-adapter-generator](terraform-provider-browser-adapter-generator/README.md) — explore a SaaS admin UI in the current browser and write the first terraform-provider-browser adapter (YAML) for its API-less settings.
-- [terraform-provider-browser-adapter-maintainer](terraform-provider-browser-adapter-maintainer/README.md) — repair a terraform-provider-browser adapter after the SaaS UI drifts, patching only the broken steps.
+- [agent-browser-current-browser](skills/agent-browser/agent-browser-current-browser/README.md) — drive the Chrome or Edge window already open on Windows, from WSL2.
+- [herdr-session-marker](skills/herdr/herdr-session-marker/README.md) — mark each LLM CLI pane fresh (○) or in use (●) in the Herdr Go to picker.
+- [herdr-reorder-tabs](skills/herdr/herdr-reorder-tabs/README.md) — reorder tabs in the Herdr session this agent is running in.
+- [herdr-tab-code](skills/herdr/herdr-tab-code/README.md) — prefix Herdr tab names with two-letter codes (`AA`, `AB`, `CA` …) to jump from Go to with `/` + two letters.
+- [wsl-clipboard-bridge](skills/wsl-clipboard-bridge/README.md) — copy and paste between WSL2 and the Windows clipboard, including Japanese text.
+- [agent-plugin-fanout](skills/agent-plugin-fanout/README.md) — install one official marketplace plugin on Claude Code, Codex, Grok Build, and Antigravity.
+- [pstack-samwise-gardening](skills/pstack/pstack-samwise-gardening/README.md) — run a gardening pass over a repository and turn every weed pulled into a rule so it can't grow back (deeper with pstack).
+- [terraform-provider-browser-adapter-generator](skills/terraform-provider-browser/terraform-provider-browser-adapter-generator/README.md) — explore a SaaS admin UI in the current browser and write the first terraform-provider-browser adapter (YAML) for its API-less settings.
+- [terraform-provider-browser-adapter-maintainer](skills/terraform-provider-browser/terraform-provider-browser-adapter-maintainer/README.md) — repair a terraform-provider-browser adapter after the SaaS UI drifts, patching only the broken steps.
 
 ## License
 

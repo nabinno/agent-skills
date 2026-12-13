@@ -7,8 +7,8 @@ Copy text to the Windows clipboard from WSL2, and read it back, without breaking
 ## Commands
 
 ```bash
-COPY=~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-copy
-PASTE=~/.ghq.d/src/github.com/nabinno/agent-skills/wsl-clipboard-bridge/scripts/wsl-paste
+COPY=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-copy
+PASTE=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/wsl-clipboard-bridge/scripts/wsl-paste
 
 $COPY "貼り付けたいテキスト"
 $COPY path/to/draft.txt

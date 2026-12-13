@@ -19,7 +19,7 @@ Herdr's `done` turns into `idle` once you look at the tab, so idle alone cannot 
 ## Run it yourself
 
 ```bash
-S=~/.ghq.d/src/github.com/nabinno/agent-skills/herdr-session-marker/scripts/herdr-session-marker
+S=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/herdr/herdr-session-marker/scripts/herdr-session-marker
 "$S" install                 # hooks for every installed CLI (uninstall to remove)
 "$S" sync --dry-run && "$S" sync
 "$S" status

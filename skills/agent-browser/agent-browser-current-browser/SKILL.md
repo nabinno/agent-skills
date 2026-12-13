@@ -86,7 +86,7 @@ if they try to take it, and user-opened tabs never steal focus from it).
 The wrapper `scripts/cb` (next to this file) does this for you:
 
 ```bash
-CB=~/.ghq.d/src/github.com/nabinno/agent-skills/agent-browser-current-browser/scripts/cb
+CB=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/agent-browser/agent-browser-current-browser/scripts/cb
 $CB new                                   # -> prints e.g. cb-1109233337-daed4a; opens a pinned background tab
                                           #    in its own tab group "🤖 cb-1109233337-daed4a"
 $CB cb-1109233337-daed4a open "https://example.com"

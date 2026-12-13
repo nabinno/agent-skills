@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Symlink every <name>/SKILL.md directory in this repo's root into the
+# Symlink every skill under this repo's skills/ directory into the
 # skills directories of Claude Code, Codex, Grok, Antigravity, and .agents,
 # so all CLIs pick up the same skill set without duplicating files.
 #
@@ -28,9 +28,10 @@ for target_base in "${SKILL_TARGETS[@]}"; do
 done
 
 link_skill() {
-  local skill_dir="$1" target_base="$2" name
+  local skill_dir="$1" target_base="$2" name old_skill_dir
   name="$(basename "$skill_dir")"
   local link="$target_base/$name"
+  old_skill_dir="$REPO_ROOT/$name"
 
   if [ -e "$link" ] && [ ! -L "$link" ]; then
     echo "skip $link (exists and is not a symlink managed by this script)" >&2
@@ -40,6 +41,11 @@ link_skill() {
     if [ "$(readlink -f "$link")" = "$(readlink -f "$skill_dir")" ]; then
       return
     fi
+    if [ "$(readlink "$link")" = "$old_skill_dir" ]; then
+      ln -sfn "$skill_dir" "$link"
+      echo "linked $link -> $skill_dir"
+      return
+    fi
     echo "skip $link (symlink is not managed by this script)" >&2
     return
   fi
@@ -47,10 +53,9 @@ link_skill() {
   echo "linked $link -> $skill_dir"
 }
 
-for skill_dir in "$REPO_ROOT"/*/; do
-  skill_dir="${skill_dir%/}"
-  [ -f "$skill_dir/SKILL.md" ] || continue
+while IFS= read -r -d '' skill_file; do
+  skill_dir="$(dirname "$skill_file")"
   for target_base in "${SKILL_TARGETS[@]}"; do
     link_skill "$skill_dir" "$target_base"
   done
-done
+done < <(find "$REPO_ROOT/skills" -name SKILL.md -type f -print0)

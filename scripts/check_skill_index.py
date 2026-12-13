@@ -13,11 +13,12 @@ if section is None:
     sys.exit("README.md: add a '## Skills' section listing every skill")
 
 listed = re.findall(r"^- \[([^]]+)\]\(([^)]+)\)", section.group(1), re.M)
-actual = {path.parent.name for path in root.glob("*/SKILL.md")}
+actual_paths = {path.parent.name: path.parent.relative_to(root) for path in (root / "skills").rglob("SKILL.md")}
+actual = set(actual_paths)
 names = [name for name, _ in listed]
 missing = actual - set(names)
 stale = set(names) - actual
-wrong_links = [name for name, link in listed if link != f"{name}/README.md"]
+wrong_links = [name for name, link in listed if name in actual_paths and link != f"{actual_paths[name]}/README.md"]
 duplicates = {name for name in names if names.count(name) > 1}
 
 if missing or stale or wrong_links or duplicates:

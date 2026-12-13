@@ -24,7 +24,7 @@ The first letter is the workspace (1=A, 2=B, ...), the second the tab's position
 ## Run it yourself
 
 ```bash
-S=~/.ghq.d/src/github.com/nabinno/agent-skills/herdr-tab-code/scripts/herdr-tab-code
+S=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/herdr/herdr-tab-code/scripts/herdr-tab-code
 "$S" apply --dry-run && "$S" apply
 "$S" strip
 "$S" status

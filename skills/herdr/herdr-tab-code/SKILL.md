@@ -20,7 +20,7 @@ Example: workspace 3, first tab → `CA`; workspace 1's plain shell → `AZ`.
 `herdr tab list` returns tabs in display order. Its `number` field is an internal counter, not the position, so the script ignores it.
 
 ```bash
-S=~/.ghq.d/src/github.com/nabinno/agent-skills/herdr-tab-code/scripts/herdr-tab-code
+S=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/herdr/herdr-tab-code/scripts/herdr-tab-code
 ```
 
 First check `HERDR_ENV=1`. Outside Herdr, stop and say so.
