@@ -16,7 +16,10 @@ authoritative spec. This skill is the workflow for filling it in from a live UI.
 
 ## Prerequisites
 
-- The provider repo checked out (adapters live in its `adapters/`).
+- The adapter's home is the **user's own repo** (what `adapters_dir` points at);
+  a new adapter is written there as `adapters/<saas>/`. The provider repo is only
+  for the spec (`docs/ADAPTER-FORMAT.md`) and reference examples
+  (`examples/adapters/`) — its own `adapters/` holds just `sdk/`.
 - The browser driven via the **agent-browser-current-browser** skill (`cb`):
   create one session, pin a background tab, scope it to the right profile/group.
   Never drive the user's real Chrome with bare `agent-browser`.
@@ -45,9 +48,11 @@ authoritative spec. This skill is the workflow for filling it in from a live UI.
    import` an existing setting, or dry-run read), and confirm the values round-
    trip. Only after read is trusted, exercise create/update on a throwaway
    record. Treat create/delete as human-gated during bring-up.
-6. **Commit the adapter** to the provider repo (the adapter is the audit
-   artifact). Note the SaaS and the date the UI was observed, so the maintainer
-   skill can tell when the UI has since drifted.
+6. **Commit the adapter** to the user's own repo, next to their `.tf`/state —
+   the adapter is the audit artifact. (If it is meant as a shared starting point,
+   contribute it to the provider repo's `examples/adapters/` instead.) Note the
+   SaaS and the date the UI was observed, so the maintainer skill can tell when
+   the UI has since drifted.
 
 ## Rules
 

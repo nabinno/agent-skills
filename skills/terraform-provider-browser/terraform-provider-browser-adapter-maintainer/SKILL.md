@@ -14,7 +14,9 @@ Read `docs/ADAPTER-FORMAT.md` in the provider repo first.
 
 ## Prerequisites
 
-Same as the generator: the provider repo, the browser driven via
+Same as the generator: the user's adapter repo (where the failing adapter
+lives, i.e. what `adapters_dir` points at), the provider repo's
+`docs/ADAPTER-FORMAT.md` for the spec, the browser driven via
 **agent-browser-current-browser** (`cb`) in a pinned, scoped background tab, and
 the user signed in to the SaaS.
 
