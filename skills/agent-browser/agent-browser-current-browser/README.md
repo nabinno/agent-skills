@@ -30,19 +30,18 @@ Use this when the request is about the browser you already have open (「今開�
 - 「今開いているブラウザでカレンダーを確認して」
 - 「Work の『調査』グループでこの URL を開いて」
 
-The agent runs `cb new` once, reuses the printed session name, and finishes with `cb <name> done`. Those tabs stay open.
+The agent uses `cb ensure <unique-chat-name>`, reuses the printed session name across turns, and lets the session idle out. `done` detaches only when the group is finished; tabs stay open.
 
 ## Run it yourself
 
 ```bash
 CB=~/.ghq.d/src/github.com/nabinno/agent-skills/skills/agent-browser/agent-browser-current-browser/scripts/cb
-$CB new --own-group "資料確認"
+$CB ensure example-task --own-group "資料確認"
 $CB <printed-name> open "https://example.com"
-$CB <printed-name> snapshot -i
-$CB <printed-name> done
+$CB <printed-name> snapshot -i -c
 ```
 
-`done` only detaches. `done --close` closes the tabs that session opened. `$CB <name> show` brings its tab to the front when you want to watch.
+`done` only detaches. `done --close` closes the tabs that session opened. `$CB <name> show` brings its tab to the front when you want to watch. The skill chooses a smaller snapshot or targeted `get` command based on the task; users do not need to name a mode.
 
 On Windows PowerShell, `scripts/cb.cmd` is the launcher (`#!` is not used there). `node scripts/cb` is the same script.
 
