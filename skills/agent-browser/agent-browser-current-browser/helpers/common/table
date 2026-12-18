@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# name: common/table
+# description: Extract an HTML table (or the Nth table on the page) as TSV; cells collapsed to one line
+# inputs: [css selector or index of table=0], [max rows=60]
+# outputs: TSV text
+# side_effects: none
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+T="${1:-0}"; N="${2:-60}"
+cbe eval "(()=>{const a=$(jstr "$T");const tb=/^\d+$/.test(a)?document.querySelectorAll('table')[+a]:document.querySelector(a);if(!tb)return 'ERR table not found';
+const rows=[...(tb.tagName==='TABLE'?tb:tb.querySelector('table')||tb).querySelectorAll('tr')].slice(0,$N);
+return rows.map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')})()" | unquote

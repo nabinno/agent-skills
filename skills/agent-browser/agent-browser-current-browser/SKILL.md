@@ -40,30 +40,29 @@ These are agent-browser commands passed through `cb`; do not call the bare CLI t
 
 For one-time setup, host-specific commands, group behavior, Slack links, and troubleshooting, read [the extended guide](references/full-guide.md) **only when that situation arises**. Browser host code is in `scripts/platform.mjs`; do not infer browser state from Chrome's `/json` endpoints, which can return 404 despite a working CDP connection.
 
-## Reusable helpers
+## Reusable helpers and output policy
 
-Before issuing individual browser commands, look for an existing helper:
-
-1. `helpers/<domain>/` within this skill directory (bundled, reviewed operations)
-2. `~/.local/share/cb/helpers/<domain>/` (user-local, session-generated)
-
-Bundled common helpers (call with `CB=<path/to/cb> CB_SESSION=<session>`):
+`cb <session> <helper> [args]` runs a helper by name; `cb --index [domain]` lists them (bundled `helpers/`, then user-local `~/.local/share/cb/helpers`, which overrides a bundled helper of the same name). Look for a helper before issuing individual commands or a snapshot.
 
 | Helper | Replaces |
 | --- | --- |
-| `helpers/common/wait-for-selector <sel> [timeout]` | Polling snapshot loop after navigation or AJAX |
-| `helpers/common/get-page-info` | Snapshot just to read URL/title |
-| `helpers/common/assert-text <sel> <expected>` | Scoped snapshot just to verify visible text |
-| `helpers/common/fill-verified <@ref> <text>` | fill + postcondition snapshot |
+| `digest [n]` | Full snapshot just to see where you are and what can be clicked |
+| `locate <regex>` | Snapshot to find one button/field; returns a selector for `click`/`fill` |
+| `table [sel\|n]`, `links <regex>`, `form-fields` | Reading a table, links or form state from a snapshot |
+| `wait-for-selector`, `wait-text <regex>` | Polling snapshot loops |
+| `get-page-info`, `assert-text`, `fill-verified` | Snapshot to read URL/title, check text, verify a fill |
+| `click-js <css> [text]` | `click @eN` failing with "outside the viewport" in a background tab |
+
+Names resolve as `domain/op`, bare op, then (read-only helpers only, `side_effects: none`) a unique prefix or substring; agent-browser commands always win. An ambiguous word prints the candidates.
+
+cb trims large results by the kind of call: a full-page `snapshot` to 12000 chars (with a hint toward `digest`/`locate`), scoped snapshots, `get`, `diff` and `eval` to 40000, everything else untouched. A trimmed result ends with a notice; `CB_MAX=<n>` changes the cap, `CB_MAX=0` returns everything. `cb --stats` and `cb --hot` summarize output sizes from `~/.cache/cb/usage.tsv` (command names and sizes only, never arguments; `CB_LOG=0` turns it off).
 
 Prefer an existing helper over re-exploring the same workflow. When a workflow is likely to recur, extract it and save to `~/.local/share/cb/helpers/<domain>/`.
 
 All helpers must:
-- Use the existing `cb` session and tab ownership model — never connect directly to CDP.
+- Use the existing `cb` session and tab ownership model: never connect directly to CDP.
 - Keep intermediate browser observations inside the helper; return only task-relevant results.
-- Verify postconditions after write operations; handle timeouts and stale selectors explicitly.
+- Declare `side_effects` truthfully; verify postconditions after write operations; handle timeouts and stale selectors explicitly.
 - Never persist credentials, cookies, or sensitive page content.
 
-Load only the metadata for helpers relevant to the current task. Load the full implementation only when debugging or extending a helper.
-
-Do not modify bundled helpers automatically. Promote a local helper into the skill only after validation and explicit review.
+Load only the metadata for helpers relevant to the current task. Do not modify bundled helpers automatically. Promote a local helper into the skill only after validation and explicit review.

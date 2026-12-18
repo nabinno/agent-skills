@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { capText, classify, formatStats, mergeLayers, parseMeta, resolveHelper, summarizeUsage, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
+
+const H = (name, side_effects = "none") => ({ name, path: `/x/${name}`, meta: { side_effects } });
+const helpers = [H("common/digest"), H("common/locate"), H("common/wait-text"), H("common/wait-for-selector"), H("gmail/list-inbox", "navigates"), H("jira/issue"), H("kintone/record")];
+
+test("resolveHelper: exact, domain/op, unique prefix, unique substring, ambiguous, none", () => {
+  assert.equal(resolveHelper("common/digest", helpers).helper.name, "common/digest");
+  assert.equal(resolveHelper("digest", helpers).helper.name, "common/digest");
+  assert.equal(resolveHelper("dig", helpers).helper.name, "common/digest");
+  assert.equal(resolveHelper("list-inbox", helpers).helper.name, "gmail/list-inbox"); // exact bare op is fine
+  assert.equal(resolveHelper("inbox", helpers), null); // loose word must not reach a navigating helper
+  assert.deepEqual(resolveHelper("wait", helpers).ambiguous, ["common/wait-text", "common/wait-for-selector"]);
+  assert.equal(resolveHelper("zzz", helpers), null);
+  assert.equal(resolveHelper("-x", helpers), null);
+  assert.equal(resolveHelper("_lib.sh", helpers), null);
+});
+
+test("resolveHelper: writes and navigation are never reachable by prefix or substring", () => {
+  const hs = [H("kintone/save-record", "writes"), H("x/dig-site", "navigates")];
+  assert.equal(resolveHelper("sav", hs), null);
+  assert.equal(resolveHelper("dig", hs), null);
+  assert.equal(resolveHelper("save-record", hs).helper.name, "kintone/save-record");
+});
+
+test("resolveHelper: a two-letter word does not prefix- or substring-match", () => {
+  assert.equal(resolveHelper("is", helpers), null);
+});
+
+test("wantsHelper: agent-browser commands are never shadowed, domain/op always goes to helpers", () => {
+  assert.equal(wantsHelper("snapshot"), false);
+  assert.equal(wantsHelper("find"), false);
+  assert.equal(wantsHelper("digest"), true);
+  assert.equal(wantsHelper("find/x"), true);
+});
+
+test("mergeLayers: later layer overrides the same name", () => {
+  const a = { ...H("common/digest"), path: "bundled" };
+  const b = { ...H("common/digest"), path: "local" };
+  assert.equal(mergeLayers([a], [b]).find((h) => h.name === "common/digest").path, "local");
+});
+
+test("parseMeta reads the leading metadata block", () => {
+  const m = parseMeta("#!/usr/bin/env bash\n# name: a/b\n# description: does x\n# inputs: s\n# side_effects: none\n\necho hi\n# name: late\n");
+  assert.deepEqual(m, { name: "a/b", description: "does x", inputs: "s", side_effects: "none" });
+});
+
+test("classify: caps depend on the kind of call", () => {
+  assert.deepEqual(classify(["snapshot", "-c"]), { kind: "full-read", capture: true, cap: 12000, hint: true });
+  assert.equal(classify(["snapshot", "-i", "-c"]).cap, 40000);
+  assert.equal(classify(["snapshot", "-s", "main"]).kind, "scoped-read");
+  assert.equal(classify(["get", "text", "main"]).capture, true);
+  assert.equal(classify(["eval", "1+1"]).cap, 40000);
+  assert.equal(classify(["click", "@e1"]).capture, false);
+  assert.equal(classify(["fill", "@e1", "x"]).capture, false);
+});
+
+test("classify: CB_MAX overrides, 0 means unlimited, junk is ignored", () => {
+  assert.equal(classify(["snapshot"], { CB_MAX: "500" }).cap, 500);
+  assert.equal(classify(["snapshot"], { CB_MAX: "0" }).cap, 0);
+  assert.equal(classify(["snapshot"], { CB_MAX: "abc" }).cap, 12000);
+});
+
+test("capText trims by characters, not bytes, and reports the total", () => {
+  assert.deepEqual(capText("あいうえお", 3), { text: "あいう", trimmed: true, total: 5 });
+  assert.deepEqual(capText("abc", 3), { text: "abc", trimmed: false, total: 3 });
+  assert.deepEqual(capText("abc", 0), { text: "abc", trimmed: false, total: 3 });
+});
+
+test("usage log never carries arguments and summarizes per command", () => {
+  const l1 = usageLine({ at: 1000, session: "cb-a", kind: "cb", name: "snapshot", rawChars: 20000, shownChars: 12000 });
+  const l2 = usageLine({ at: 2000, session: "cb-a", kind: "helper", name: "common/digest", rawChars: 500, shownChars: 500 });
+  const l3 = usageLine({ at: 3000, session: "cb-a", kind: "cb", name: "snapshot", rawChars: 10000, shownChars: 10000 });
+  assert.equal(l1, "1\tcb-a\tcb\tsnapshot\t20000\t12000");
+  const rows = summarizeUsage([l1, l2, l3].join("\n"));
+  assert.equal(rows[0].name, "snapshot");
+  assert.deepEqual([rows[0].calls, rows[0].raw, rows[0].shown], [2, 30000, 22000]);
+  assert.match(formatStats(rows), /cb snapshot\s+2\s+30000\s+22000\s+11000/);
+});
+
+test("a real bundled helper header parses with side_effects and is reachable by prefix", async () => {
+  const { readFileSync } = await import("node:fs");
+  const meta = parseMeta(readFileSync(new URL("../helpers/common/digest", import.meta.url), "utf8"));
+  assert.equal(meta.side_effects, "none");
+  assert.equal(resolveHelper("dig", [{ name: "common/digest", path: "x", meta }]).helper.name, "common/digest");
+});

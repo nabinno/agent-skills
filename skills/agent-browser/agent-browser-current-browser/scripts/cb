@@ -26,6 +26,15 @@
 //   cb <session> show                        bring the session's tab to the front (only when asked)
 //   cb <session> done [--close]              detach the session; tabs stay open unless --close
 //
+// Token-saving layer (see references/full-guide.md "Output policy and helpers"):
+//   cb <session> <helper> [args]             run a helper by name; fuzzy: domain/op, op, unique
+//                                            prefix or substring (agent-browser commands win)
+//   cb --index [domain]                      one line per helper (bundled ../helpers, then
+//                                            ~/.local/share/cb/helpers, which overrides)
+//   cb --stats | cb --hot                    output sizes per command from ~/.cache/cb/usage.tsv
+//                                            (names and sizes only, never arguments; CB_LOG=0 turns it off)
+//   Full-page snapshot output is trimmed to 12000 chars, other reads to 40000; CB_MAX=<n> overrides, 0 = full.
+//
 // Slack permalinks given to open/goto/navigate/tab new are rewritten to the web
 // client (app.slack.com/client/…) so they don't hand off to the desktop app.
 //
@@ -46,6 +55,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bridgeDir, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached } from "./platform.mjs";
 import { SESSION_RE, ensureDecision } from "./cb-session.mjs";
+import { capText, classify, formatIndex, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE_DIR = path.resolve(HERE, "../cb-bridge");
@@ -747,6 +757,15 @@ async function cmdSession(session, argv) {
   if (!argv.length) die("missing agent-browser command");
   for (const a of argv) if (BLOCKED.has(a)) die(`'${a}' is not allowed via cb (it would escape this session)`);
   if (argv[0] === "close") die("use 'done' to end the session");
+  if (wantsHelper(argv[0])) {
+    const hit = resolveHelper(argv[0], allHelpers());
+    if (hit?.ambiguous) die(`'${argv[0]}' matches several helpers: ${hit.ambiguous.join(", ")}; use the full domain/op name`);
+    if (hit?.helper) {
+      loadState(session); // fails clearly when the session does not exist
+      process.exitCode = runHelper(session, hit.helper, argv.slice(1));
+      return;
+    }
+  }
   const state = loadState(session);
   fs.utimesSync(statePath(session), new Date(), new Date()); // keeps sweepStates away from a session in use
 
@@ -1009,9 +1028,88 @@ function rewriteOpen(session, argv) {
   return url === argv[i] ? argv : argv.with(i, url);
 }
 
+// ---------------------------------------------------------------- helpers and output policy
+
+const USAGE_LOG = path.join(CACHE_DIR, "usage.tsv");
+const LOCAL_HELPERS_DIR = process.env.CB_HELPERS_DIR ?? path.join(os.homedir(), ".local", "share", "cb", "helpers");
+const BUNDLED_HELPERS_DIR = path.resolve(HERE, "../helpers");
+
+function logUsage(session, kind, name, rawChars, shownChars) {
+  if (process.env.CB_LOG === "0") return;
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    fs.appendFileSync(USAGE_LOG, `${usageLine({ session, kind, name, rawChars, shownChars })}\n`);
+  } catch {} // logging must never break a command
+}
+
+function scanHelpers(dir) {
+  const out = [];
+  let domains;
+  try {
+    domains = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const d of domains) {
+    if (d.name.startsWith("_") || !fs.statSync(path.join(dir, d.name)).isDirectory()) continue;
+    for (const f of fs.readdirSync(path.join(dir, d.name), { withFileTypes: true })) {
+      if (f.name.startsWith("_") || f.name.startsWith(".")) continue;
+      const file = path.join(dir, d.name, f.name);
+      if (!fs.statSync(file).isFile()) continue;
+      try {
+        fs.accessSync(file, fs.constants.X_OK);
+      } catch {
+        continue;
+      }
+      out.push({ name: `${d.name}/${f.name}`, path: file, meta: parseMeta(fs.readFileSync(file, "utf8")) });
+    }
+  }
+  return out;
+}
+
+const allHelpers = () => mergeLayers(scanHelpers(BUNDLED_HELPERS_DIR), scanHelpers(LOCAL_HELPERS_DIR));
+
+function cmdIndex(domain) {
+  const hs = allHelpers().filter((h) => !domain || h.name.startsWith(`${domain}/`));
+  console.log(hs.length ? formatIndex(hs) : "no helpers found");
+}
+
+function cmdStats(hot) {
+  let text = "";
+  try {
+    text = fs.readFileSync(USAGE_LOG, "utf8");
+  } catch {
+    return console.log("no usage logged yet");
+  }
+  let rows = summarizeUsage(text);
+  if (hot) rows = rows.filter((r) => r.kind === "cb").sort((a, b) => b.raw - a.raw).slice(0, 10);
+  console.log(formatStats(rows));
+}
+
+// Run a helper through the session: cb is told to the helper as $CB, the session as $CB_SESSION.
+function runHelper(session, helper, args) {
+  process.env.CB = fileURLToPath(import.meta.url);
+  process.env.CB_SESSION = session;
+  const r = run(helper.path, args, { timeout: 600, stdio: ["inherit", "pipe", "inherit"], maxBuffer: 64 << 20 });
+  process.stdout.write(r.out);
+  logUsage(session, "helper", helper.name, [...r.out].length, [...r.out].length);
+  return r.code ?? 1;
+}
+
 function passthrough(session, argv, exit = true) {
   argv = rewriteOpen(session, argv);
-  const r = run("agent-browser", ["--session", session, ...argv], { timeout: TIMEOUT_S, stdio: "inherit" });
+  const policy = classify(argv, process.env);
+  if (!policy.capture) {
+    const r = run("agent-browser", ["--session", session, ...argv], { timeout: TIMEOUT_S, stdio: "inherit" });
+    if (exit) process.exit(r.code ?? 1);
+    return r.code ?? 1;
+  }
+  if (policy.hint) console.error(heavyHint(session));
+  const r = run("agent-browser", ["--session", session, ...argv], { timeout: TIMEOUT_S, stdio: ["inherit", "pipe", "inherit"], maxBuffer: 64 << 20 });
+  const cut = capText(r.out, policy.cap);
+  process.stdout.write(cut.text);
+  if (cut.trimmed) process.stdout.write(`\n${trimNotice([...cut.text].length, cut.total)}\n`);
+  logUsage(session, "cb", argv[0], cut.total, [...cut.text].length);
   if (exit) process.exit(r.code ?? 1);
   return r.code ?? 1;
 }
@@ -1024,7 +1122,10 @@ try {
   if (!first || first === "-h" || first === "--help") {
     const src = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n");
     console.log(src.slice(1, src.findIndex((l) => l.startsWith("import"))).map((l) => l.replace(/^\/\/ ?/, "")).join("\n").trim());
-  } else if (first === "new") await cmdNew(rest);
+  } else if (first === "--index") cmdIndex(rest[0]);
+  else if (first === "--stats") cmdStats(false);
+  else if (first === "--hot") cmdStats(true);
+  else if (first === "new") await cmdNew(rest);
   else if (first === "ensure") await cmdEnsure(rest);
   else if (first === "profiles" || first === "groups") await cmdProfiles();
   else if (first === "install-bridge") cmdInstallBridge();
