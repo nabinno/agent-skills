@@ -24,10 +24,11 @@ Every helper must start with a frontmatter block so the agent can discover it wi
 
 ## Constraints
 
-- Accept a `CB_SESSION` env var or `--session` argument; never open their own `cb` session.
+- Read `CB` (path to cb) and `CB_SESSION` from the environment (cb sets both when it runs a helper by name); never open their own `cb` session. Shared shell functions live in `_lib.sh`.
+- Declare `side_effects` truthfully: only `none` helpers can be reached by a prefix or substring of the name.
 - Return structured output (JSON or key=value lines) so callers can parse results.
 - Exit non-zero and print a one-line error on failure.
-- Never read or write `~/.local/share/cb/` — that is the user-local layer.
+- Never read or write `~/.local/share/cb/` — that is the user-local layer, which cb itself merges over this directory (same name: local wins).
 
 ## User-local helpers
 

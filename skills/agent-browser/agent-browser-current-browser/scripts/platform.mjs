@@ -101,13 +101,14 @@ function spawnSpec(cmd, args) {
   throw new Error(`Cannot safely execute batch file: ${found}. Use its executable or Node entry point instead.`);
 }
 
-function launchSync(cmd, args, { timeout = 25, input, stdio } = {}) {
+function launchSync(cmd, args, { timeout = 25, input, stdio, maxBuffer } = {}) {
   const spec = spawnSpec(cmd, args);
   return spawnSync(spec.file, spec.args, {
     encoding: "utf8",
     input,
     timeout: timeout * 1000,
     stdio: stdio ?? "pipe",
+    ...(maxBuffer ? { maxBuffer } : {}),
     windowsHide: true,
     env: spec.env ? { ...process.env, ...spec.env } : undefined,
   });
@@ -295,8 +296,8 @@ export function pidAlive(pid) {
 }
 
 // timeout is seconds. Uses Node's own timer so GNU timeout is not required.
-export function run(cmd, args, { timeout = 25, input, stdio } = {}) {
-  const r = launchSync(cmd, args, { timeout, input, stdio });
+export function run(cmd, args, { timeout = 25, input, stdio, maxBuffer } = {}) {
+  const r = launchSync(cmd, args, { timeout, input, stdio, maxBuffer });
   return {
     code: r.status ?? (r.error ? 1 : 0),
     out: r.stdout ?? "",

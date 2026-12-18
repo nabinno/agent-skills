@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# name: common/form-fields
+# description: List form controls with label, type, current value (passwords masked) and selector; shows what is filled and what is still empty
+# inputs: [container selector=body]
+# outputs: "label | type | value | selector" per field
+# side_effects: none
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+SC="${1:-body}"
+cbe eval "(()=>{$SEL_JS const r=document.querySelector($(jstr "$SC"));if(!r)return 'ERR container not found';
+const lab=e=>{const l=(e.labels&&e.labels[0])||document.querySelector('label[for=\"'+e.id+'\"]');return ((l&&l.innerText)||e.getAttribute('aria-label')||e.placeholder||e.name||'').replace(/\s+/g,' ').trim().slice(0,40)};
+const f=[...r.querySelectorAll('input:not([type=hidden]),textarea,select')].filter(vis);
+return f.length?f.map(e=>{const ty=e.type||e.tagName.toLowerCase();const v=ty==='password'?'***':(ty==='checkbox'||ty==='radio')?(e.checked?'[x]':'[ ]'):(e.value||'').slice(0,40);return lab(e)+' | '+ty+' | '+v+' | '+sel(e)}).join('\n'):'none'})()" | unquote

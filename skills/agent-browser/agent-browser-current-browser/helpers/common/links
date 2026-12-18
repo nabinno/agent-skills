@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# name: common/links
+# description: List links (text + absolute href) matching a regex on text or href, optionally scoped to a container
+# inputs: regex, [container selector=body], [max=20]
+# outputs: "text → href"
+# side_effects: none
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+RE="${1:?regex}"; SC="${2:-body}"; N="${3:-20}"
+cbe eval "(()=>{const re=new RegExp($(jstr "$RE"),'i');const r=document.querySelector($(jstr "$SC"));if(!r)return 'ERR container not found';
+const m=[...r.querySelectorAll('a[href]')].filter(a=>re.test(a.innerText)||re.test(a.href)).slice(0,$N);
+return m.length?m.map(a=>a.innerText.replace(/\s+/g,' ').trim().slice(0,60)+' → '+a.href).join('\n'):'none'})()" | unquote

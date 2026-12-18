@@ -334,3 +334,10 @@ fresh, logged-out browser instead of their real one). Ask the user how they
 want to proceed, same as launching a brand-new browser vs. restarting the
 existing one with `--remote-debugging-port` are both disruptive and need
 explicit confirmation.
+
+## Output policy and helpers
+
+- `cb` runs `agent-browser` for `snapshot`, `get`, `diff` and `eval` with its output captured, so it can trim it: full-page snapshot 12000 chars (stderr hint toward `digest`/`locate`), scoped snapshot / `get` / `diff` / `eval` 40000. Pointer input, navigation and keystroke commands are never captured. Trimming counts characters, not bytes. `CB_MAX=<n>` overrides every cap, `0` disables trimming.
+- `cb <session> <word>`: if `<word>` contains `/` or is not an agent-browser command, cb looks for a helper (`domain/op`, then bare op, then a unique prefix/substring among `side_effects: none` helpers) and runs it with `CB` and `CB_SESSION` set. Several matches: cb prints them and stops.
+- `~/.cache/cb/usage.tsv` records `epoch, session, kind (cb|helper), name, raw chars, shown chars`; arguments are never written. `cb --stats` summarizes, `cb --hot` lists the `cb` commands with the most raw output (candidates for a helper). `CB_LOG=0` disables it.
+- `CB_HELPERS_DIR` overrides the user-local helper directory (default `~/.local/share/cb/helpers`).

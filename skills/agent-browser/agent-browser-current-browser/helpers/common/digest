@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# name: common/digest
+# description: One-screen page digest (url, title, headings, buttons/links/inputs counts and the first N visible actions) instead of a full snapshot
+# inputs: [max actions=25]
+# outputs: ~30 lines: where am I and what can I click
+# side_effects: none
+# Follow with common/locate "<regex>" to get a selector for one target.
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+N="${1:-25}"
+cbe eval "(()=>{$SEL_JS const t=e=>(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').replace(/\s+/g,' ').trim().slice(0,50);
+const L=[location.href,document.title];
+L.push('headings: '+[...document.querySelectorAll('h1,h2,h3')].filter(vis).slice(0,8).map(t).join(' / '));
+const btn=[...document.querySelectorAll('button,[role=button],input[type=submit],input[type=button]')].filter(vis);
+const lnk=[...document.querySelectorAll('a[href]')].filter(vis),inp=[...document.querySelectorAll('input:not([type=hidden]),textarea,select')].filter(vis);
+L.push('counts: buttons='+btn.length+' links='+lnk.length+' inputs='+inp.length+' tables='+document.querySelectorAll('table').length+' iframes='+document.querySelectorAll('iframe').length);
+const acts=[...btn.map(e=>['btn',e]),...inp.map(e=>['in',e]),...lnk.map(e=>['a',e])].filter(([k,e])=>t(e)||k==='in').slice(0,$N);
+acts.forEach(([k,e])=>L.push(k+' '+(t(e)||e.name||e.type)+'  → '+sel(e)));
+const ms=document.body.innerText.match(/(エラー|失敗|Error|Failed|必須)[^\n]{0,60}/g);if(ms)L.push('msgs: '+ms.slice(0,3).join(' | '));
+return L.join('\n')})()" | unquote
