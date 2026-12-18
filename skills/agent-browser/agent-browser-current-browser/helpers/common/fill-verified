@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# name: common/fill-verified
+# description: Fill an input field and verify the value was accepted; avoids a postcondition snapshot after every fill
+# inputs: ref (@eN from a prior snapshot), text
+# outputs: verified value on stdout
+# side_effects: writes (clears and fills the input)
+#
+# Usage: CB=<path/to/cb> CB_SESSION=<name> fill-verified <@ref> <text>
+# Exit 0 on success, 1 when the value does not match after filling.
+
+set -euo pipefail
+
+REF="${1:?ref required (e.g. @e12)}"
+TEXT="${2:?text required}"
+
+: "${CB:?CB env var required (path to cb script)}"
+: "${CB_SESSION:?CB_SESSION env var required (session name)}"
+
+"$CB" "$CB_SESSION" fill "$REF" "$TEXT"
+
+actual=$("$CB" "$CB_SESSION" get value "$REF" 2>/dev/null || echo "")
+
+if [[ "$actual" == "$TEXT" ]]; then
+  echo "$actual"
+  exit 0
+fi
+
+printf 'fill-verified: value mismatch after fill\n  ref:      %s\n  expected: %s\n  actual:   %s\n' \
+  "$REF" "$TEXT" "$actual" >&2
+exit 1

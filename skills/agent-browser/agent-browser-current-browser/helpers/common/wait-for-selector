@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# name: common/wait-for-selector
+# description: Poll until a CSS selector matches at least one element; cheaper than repeated snapshots after navigation or AJAX loads
+# inputs: selector, timeout (optional, default 10)
+# outputs: matched element count on stdout
+# side_effects: none
+#
+# Usage: CB=<path/to/cb> CB_SESSION=<name> wait-for-selector <selector> [timeout_seconds]
+
+set -euo pipefail
+
+SELECTOR="${1:?selector required}"
+TIMEOUT="${2:-10}"
+INTERVAL=1
+
+: "${CB:?CB env var required (path to cb script)}"
+: "${CB_SESSION:?CB_SESSION env var required (session name)}"
+
+deadline=$((SECONDS + TIMEOUT))
+while [[ $SECONDS -lt $deadline ]]; do
+  count=$("$CB" "$CB_SESSION" get count "$SELECTOR" 2>/dev/null || echo "0")
+  if [[ "${count:-0}" -gt 0 ]]; then
+    echo "$count"
+    exit 0
+  fi
+  sleep "$INTERVAL"
+done
+
+echo "timeout: '$SELECTOR' not found after ${TIMEOUT}s" >&2
+exit 1

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# name: common/get-page-info
+# description: Return current URL and page title as JSON; much cheaper than a full snapshot for navigation verification
+# inputs: none
+# outputs: JSON {"url":"...","title":"..."}
+# side_effects: none
+#
+# Usage: CB=<path/to/cb> CB_SESSION=<name> get-page-info
+
+set -euo pipefail
+
+: "${CB:?CB env var required (path to cb script)}"
+: "${CB_SESSION:?CB_SESSION env var required (session name)}"
+
+url=$("$CB" "$CB_SESSION" get url 2>/dev/null || echo "")
+title=$("$CB" "$CB_SESSION" get title 2>/dev/null || echo "")
+
+# node is already a hard dependency of cb
+node -e "
+const url = process.argv[1];
+const title = process.argv[2];
+process.stdout.write(JSON.stringify({url, title}) + '\n');
+" -- "$url" "$title"

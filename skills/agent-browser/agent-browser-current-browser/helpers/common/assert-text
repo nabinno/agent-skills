@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# name: common/assert-text
+# description: Verify that a CSS selector's text contains an expected string; avoids a full snapshot just to check a value
+# inputs: selector, expected (substring match)
+# outputs: actual text on stdout
+# side_effects: none
+#
+# Usage: CB=<path/to/cb> CB_SESSION=<name> assert-text <selector> <expected>
+# Exit 0 when found, 1 when not found, 2 when selector is absent.
+
+set -euo pipefail
+
+SELECTOR="${1:?selector required}"
+EXPECTED="${2:?expected text required}"
+
+: "${CB:?CB env var required (path to cb script)}"
+: "${CB_SESSION:?CB_SESSION env var required (session name)}"
+
+actual=$("$CB" "$CB_SESSION" get text "$SELECTOR" 2>/dev/null) || {
+  echo "selector '$SELECTOR' not found" >&2
+  exit 2
+}
+
+if [[ "$actual" == *"$EXPECTED"* ]]; then
+  echo "$actual"
+  exit 0
+fi
+
+printf 'assert-text failed\n  selector: %s\n  expected: %s\n  actual:   %s\n' \
+  "$SELECTOR" "$EXPECTED" "$actual" >&2
+exit 1
