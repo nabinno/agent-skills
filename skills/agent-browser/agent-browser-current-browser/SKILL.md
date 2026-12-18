@@ -39,3 +39,31 @@ These are agent-browser commands passed through `cb`; do not call the bare CLI t
 - If `cb-bridge` is unavailable in the profile, `cb` may use an ungrouped tab. If the browser connection still fails after checking prerequisites, ask before using a fresh browser or restarting Chrome.
 
 For one-time setup, host-specific commands, group behavior, Slack links, and troubleshooting, read [the extended guide](references/full-guide.md) **only when that situation arises**. Browser host code is in `scripts/platform.mjs`; do not infer browser state from Chrome's `/json` endpoints, which can return 404 despite a working CDP connection.
+
+## Reusable helpers
+
+Before issuing individual browser commands, look for an existing helper:
+
+1. `helpers/<domain>/` within this skill directory (bundled, reviewed operations)
+2. `~/.local/share/cb/helpers/<domain>/` (user-local, session-generated)
+
+Bundled common helpers (call with `CB=<path/to/cb> CB_SESSION=<session>`):
+
+| Helper | Replaces |
+| --- | --- |
+| `helpers/common/wait-for-selector <sel> [timeout]` | Polling snapshot loop after navigation or AJAX |
+| `helpers/common/get-page-info` | Snapshot just to read URL/title |
+| `helpers/common/assert-text <sel> <expected>` | Scoped snapshot just to verify visible text |
+| `helpers/common/fill-verified <@ref> <text>` | fill + postcondition snapshot |
+
+Prefer an existing helper over re-exploring the same workflow. When a workflow is likely to recur, extract it and save to `~/.local/share/cb/helpers/<domain>/`.
+
+All helpers must:
+- Use the existing `cb` session and tab ownership model — never connect directly to CDP.
+- Keep intermediate browser observations inside the helper; return only task-relevant results.
+- Verify postconditions after write operations; handle timeouts and stale selectors explicitly.
+- Never persist credentials, cookies, or sensitive page content.
+
+Load only the metadata for helpers relevant to the current task. Load the full implementation only when debugging or extending a helper.
+
+Do not modify bundled helpers automatically. Promote a local helper into the skill only after validation and explicit review.
