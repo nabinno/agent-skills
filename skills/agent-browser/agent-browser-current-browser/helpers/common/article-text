@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# name: common/article-text
+# description: Extract main article body text from the current page; much cheaper than a full snapshot for content reading
+# inputs: [max chars=3000], [container CSS selector override]
+# outputs: JSON {url, title, selector, chars, text}
+# side_effects: none
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+
+MAX="${1:-3000}"
+OVERRIDE="${2:-}"
+
+[[ "$MAX" =~ ^[0-9]+$ ]] || { echo "max chars must be a non-negative integer" >&2; exit 2; }
+
+OVERRIDE_JS="const override=$(jstr "$OVERRIDE");"
+
+cbe eval "(()=>{
+$OVERRIDE_JS
+const max=$MAX;
+const candidates=override?[override]:['article','[role=\"main\"]','.article-body','.entry-content','.post-content','.content-body','.main-content','.markdown-body','[itemprop=\"articleBody\"]','main','#main'];
+let found=null,usedSel=null;
+for(const s of candidates){const el=document.querySelector(s);if(el&&el.innerText.trim().length>200){found=el;usedSel=s;break}}
+const raw=(found||document.body).innerText.trim().replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n');
+const text=raw.slice(0,max);
+return {url:location.href,title:document.title,selector:usedSel||'body',chars:raw.length,text}
+})()" | unquote
