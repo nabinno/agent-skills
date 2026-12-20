@@ -23,6 +23,14 @@ SKILL_TARGETS=(
   "$AGENTS_SKILLS"
 )
 
+# Other Claude Code config dirs (Bedrock, Pro, Together, default). Only those that already
+# exist are linked, so a machine without them is left alone.
+for extra in "$HOME/.claude" "$HOME/.claude-bedrock" "$HOME/.claude-pro" "$HOME/.claude-enterprise" "$HOME/.claude-together"; do
+  [ -d "$extra" ] || continue
+  [ "$extra/skills" = "$CLAUDE_SKILLS" ] && continue
+  SKILL_TARGETS+=("$extra/skills")
+done
+
 for target_base in "${SKILL_TARGETS[@]}"; do
   [ -d "$target_base" ] || mkdir -p "$target_base"
 done
