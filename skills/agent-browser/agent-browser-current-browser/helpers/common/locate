@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # name: common/locate
-# description: Find visible interactive elements (buttons, links, inputs, menu items) whose text/label matches a regex and return selectors usable with cb click/fill
+# description: Find visible interactive elements (buttons, links, inputs, menu items; also inside open shadow roots) whose text/label matches a regex; returns selectors usable with cb click/fill, or a >>> path for a shadow element (use common/click-js with it)
 # inputs: regex, [max=10]
 # outputs: "<tag> '<text>' → <selector>" per match
 # side_effects: none
@@ -8,7 +8,7 @@ set -euo pipefail
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
 RE="${1:?regex}"; N="${2:-10}"
 cbe eval "(()=>{$SEL_JS const re=new RegExp($(jstr "$RE"),'i');
-const els=[...document.querySelectorAll('button,a[href],[role=button],[role=menuitem],[role=option],[role=tab],input,textarea,select,label,summary')].filter(vis);
+const els=deepAll('button,a[href],[role=button],[role=menuitem],[role=option],[role=tab],input,textarea,select,label,summary').filter(vis);
 const t=e=>(e.innerText||e.value||e.getAttribute('aria-label')||e.placeholder||e.title||e.name||'').replace(/\s+/g,' ').trim();
 const m=els.filter(e=>re.test(t(e))).slice(0,$N);if(!m.length)return 'none';
-return m.map(e=>e.tagName.toLowerCase()+' \''+t(e).slice(0,50)+'\' → '+sel(e)).join('\n')})()" | unquote
+return m.map(e=>{const p=deepPath(e);return e.tagName.toLowerCase()+' \''+t(e).slice(0,50)+'\' → '+p+(p.includes(' >>> ')?'  [shadow: use common/click-js]':'')}).join('\n')})()" | unquote

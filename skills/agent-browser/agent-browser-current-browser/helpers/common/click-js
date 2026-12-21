@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # name: common/click-js
-# description: Click an element via eval .click() when `click @eN` fails with "outside the viewport" (background tab viewport shrinks to 1x1)
+# description: Click an element via eval .click() when `click @eN` fails with "outside the viewport" (background tab viewport shrinks to 1x1); also reaches open shadow roots: pass a >>> path from common/locate as the selector
 # inputs: css selector, [text regex the element's innerText must match]
 # outputs: "clicked <tag> '<text head>'" or ERR
 # side_effects: writes (whatever the click does); confirm the result in page text afterwards
 set -euo pipefail
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
 SEL="${1:?css selector}"; RE="${2:-}"
-cbe eval "(()=>{const re=$(jstr "$RE");const els=[...document.querySelectorAll($(jstr "$SEL"))].filter(e=>!re||new RegExp(re).test(e.innerText||e.value||''));
+cbe eval "(()=>{$SEL_JS const re=$(jstr "$RE");const els=deepQuery($(jstr "$SEL")).filter(e=>!re||new RegExp(re).test(e.innerText||e.value||''));
 if(els.length===0)return 'ERR no match';if(els.length>1)return 'ERR '+els.length+' matches, narrow the selector/regex';
 const e=els[0];e.click();return 'clicked '+e.tagName+' \''+(e.innerText||e.value||'').slice(0,30).replace(/\n/g,' ')+'\''})()" | unquote | { read -r l; echo "$l"; [[ "$l" != ERR* ]]; }
