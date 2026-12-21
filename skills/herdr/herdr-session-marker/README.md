@@ -12,7 +12,7 @@ Herdr's `done` turns into `idle` once you look at the tab, so idle alone cannot 
 
 ## Ask an agent
 
-- 「herdr-session-marker のフックを入れて」 — registers hooks in Claude Code, Codex, Grok, and Antigravity CLI.
+- 「herdr-session-marker のフックを入れて」 — registers hooks in Claude Code, Codex, Grok, Antigravity CLI, and Cursor Agent.
 - 「全タブに ○● を付けて」 — marks the panes that already exist.
 - 「タブ名を変えたのでマークを付け直して」 / 「マークを外して」
 
