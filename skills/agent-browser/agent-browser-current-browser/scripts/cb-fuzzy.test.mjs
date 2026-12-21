@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capText, classify, formatStats, mergeLayers, parseMeta, resolveHelper, summarizeUsage, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
+import { capText, classify, evalShape, formatShapes, formatStats, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
 const H = (name, side_effects = "none") => ({ name, path: `/x/${name}`, meta: { side_effects } });
 const helpers = [H("common/digest"), H("common/locate"), H("common/wait-text"), H("common/wait-for-selector"), H("gmail/list-inbox", "navigates"), H("jira/issue"), H("kintone/record")];
@@ -77,6 +77,33 @@ test("usage log never carries arguments and summarizes per command", () => {
   assert.equal(rows[0].name, "snapshot");
   assert.deepEqual([rows[0].calls, rows[0].raw, rows[0].shown], [2, 30000, 22000]);
   assert.match(formatStats(rows), /cb snapshot\s+2\s+30000\s+22000\s+11000/);
+});
+
+test("evalShape removes quoted literals and numbers, collapses whitespace and cuts to the limit", () => {
+  const code = 'const b=document.querySelector("[data-qa=message_container]");\n  return b.innerText.slice(0, 40) + `x ${y}` + \'z\'';
+  const shape = evalShape(code, 200);
+  assert.equal(shape, "const b=document.querySelector(?); return b.innerText.slice(0, 0) + ? + ?");
+  assert.ok(!shape.includes("message_container") && !shape.includes("\t") && !shape.includes("\n"));
+  assert.equal(evalShape("document.title", 5), "docum");
+  assert.equal(evalShape(undefined), "");
+  assert.equal(evalShape('f("unterminated quote stays out', 200), "f(?");
+});
+
+test("usage rows with a shape: eval totals per shape, other commands unaffected", () => {
+  const rows = [
+    usageLine({ at: 1000, session: "cb-a", kind: "cb", name: "eval", rawChars: 900, shownChars: 900, shape: "a(?)" }),
+    usageLine({ at: 2000, session: "cb-a", kind: "cb", name: "eval", rawChars: 100, shownChars: 100, shape: "a(?)" }),
+    usageLine({ at: 3000, session: "cb-a", kind: "cb", name: "eval", rawChars: 50, shownChars: 50, shape: "b(0)" }),
+    usageLine({ at: 4000, session: "cb-a", kind: "cb", name: "snapshot", rawChars: 800, shownChars: 800 }),
+  ];
+  assert.equal(rows[3], "4\tcb-a\tcb\tsnapshot\t800\t800");
+  assert.equal(rows[0], "1\tcb-a\tcb\teval\t900\t900\ta(?)");
+  assert.deepEqual(summarizeShapes(rows.join("\n")), [
+    { shape: "a(?)", calls: 2, shown: 1000 },
+    { shape: "b(0)", calls: 1, shown: 50 },
+  ]);
+  assert.equal(summarizeUsage(rows.join("\n")).find((r) => r.name === "eval").shown, 1050);
+  assert.match(formatShapes(summarizeShapes(rows.join("\n")), 1), /^\s+shown\s+calls\s+script shape/m);
 });
 
 test("a real bundled helper header parses with side_effects and is reachable by prefix", async () => {

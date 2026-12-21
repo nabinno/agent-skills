@@ -32,7 +32,9 @@
 //   cb --index [domain]                      one line per helper (bundled ../helpers, then
 //                                            ~/.local/share/cb/helpers, which overrides)
 //   cb --stats | cb --hot                    output sizes per command from ~/.cache/cb/usage.tsv
-//                                            (names and sizes only, never arguments; CB_LOG=0 turns it off)
+//                                            (names and sizes; CB_LOG=0 turns it off)
+//   cb --eval-shapes [n]                     the n eval scripts with the most output, by shape
+//                                            (the script with quoted literals removed, 60 chars; no selectors, URLs or ids)
 //   Full-page snapshot output is trimmed to 12000 chars, other reads to 40000; CB_MAX=<n> overrides, 0 = full.
 //
 // Slack permalinks given to open/goto/navigate/tab new are rewritten to the web
@@ -55,7 +57,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bridgeDir, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached } from "./platform.mjs";
 import { SESSION_RE, ensureDecision } from "./cb-session.mjs";
-import { capText, classify, formatIndex, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
+import { capText, classify, evalShape, formatIndex, formatShapes, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE_DIR = path.resolve(HERE, "../cb-bridge");
@@ -1034,11 +1036,11 @@ const USAGE_LOG = path.join(CACHE_DIR, "usage.tsv");
 const LOCAL_HELPERS_DIR = process.env.CB_HELPERS_DIR ?? path.join(os.homedir(), ".local", "share", "cb", "helpers");
 const BUNDLED_HELPERS_DIR = path.resolve(HERE, "../helpers");
 
-function logUsage(session, kind, name, rawChars, shownChars) {
+function logUsage(session, kind, name, rawChars, shownChars, shape = "") {
   if (process.env.CB_LOG === "0") return;
   try {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.appendFileSync(USAGE_LOG, `${usageLine({ session, kind, name, rawChars, shownChars })}\n`);
+    fs.appendFileSync(USAGE_LOG, `${usageLine({ session, kind, name, rawChars, shownChars, shape })}\n`);
   } catch {} // logging must never break a command
 }
 
@@ -1086,6 +1088,16 @@ function cmdStats(hot) {
   console.log(formatStats(rows));
 }
 
+function cmdEvalShapes(top) {
+  let text = "";
+  try {
+    text = fs.readFileSync(USAGE_LOG, "utf8");
+  } catch {
+    return console.log("no usage logged yet");
+  }
+  console.log(formatShapes(summarizeShapes(text), Number(top) || 15));
+}
+
 // Run a helper through the session: cb is told to the helper as $CB, the session as $CB_SESSION.
 function runHelper(session, helper, args) {
   process.env.CB = fileURLToPath(import.meta.url);
@@ -1109,7 +1121,9 @@ function passthrough(session, argv, exit = true) {
   const cut = capText(r.out, policy.cap);
   process.stdout.write(cut.text);
   if (cut.trimmed) process.stdout.write(`\n${trimNotice([...cut.text].length, cut.total)}\n`);
-  logUsage(session, "cb", argv[0], cut.total, [...cut.text].length);
+  // eval: the script's shape only (quoted literals removed); "--stdin" and other options carry no script
+  const shape = argv[0] === "eval" ? (argv[1] && !argv[1].startsWith("-") ? evalShape(argv[1]) : "(stdin)") : "";
+  logUsage(session, "cb", argv[0], cut.total, [...cut.text].length, shape);
   if (exit) process.exit(r.code ?? 1);
   return r.code ?? 1;
 }
@@ -1125,6 +1139,7 @@ try {
   } else if (first === "--index") cmdIndex(rest[0]);
   else if (first === "--stats") cmdStats(false);
   else if (first === "--hot") cmdStats(true);
+  else if (first === "--eval-shapes") cmdEvalShapes(rest[0]);
   else if (first === "new") await cmdNew(rest);
   else if (first === "ensure") await cmdEnsure(rest);
   else if (first === "profiles" || first === "groups") await cmdProfiles();

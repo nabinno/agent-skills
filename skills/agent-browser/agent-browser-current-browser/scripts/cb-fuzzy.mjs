@@ -104,9 +104,44 @@ export const heavyHint = (session) =>
 
 // ---------------------------------------------------------------- usage log
 
-// Arguments are never logged: only the kind of call, its name and output sizes.
-export const usageLine = ({ at = Date.now(), session, kind, name, rawChars, shownChars }) =>
-  [Math.floor(at / 1000), session, kind, name, rawChars, shownChars].join("\t");
+// Only the kind of call, its name and output sizes are logged. For eval the
+// log also keeps the script's shape (evalShape): the script with every quoted
+// literal removed, so selectors, URLs, names and ids never reach the log.
+export const usageLine = ({ at = Date.now(), session, kind, name, rawChars, shownChars, shape = "" }) =>
+  [Math.floor(at / 1000), session, kind, name, rawChars, shownChars, shape].join("\t").replace(/\t+$/, "");
+
+// Shape of an eval script: quoted strings (', ", `) become ?, numbers become 0,
+// whitespace collapses to one space, and the result is cut to max characters.
+// Identifiers and operators stay, which is what shows the procedure. A quote
+// that never closes drops the rest of the script (the safe side for a log).
+export function evalShape(code, max = 60) {
+  const s = String(code ?? "")
+    .replace(/`(?:\\[\s\S]|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, "?")
+    .replace(/[`'"][\s\S]*$/, "?")
+    .replace(/\b\d+(?:\.\d+)?\b/g, "0")
+    .replace(/\s+/g, " ")
+    .trim();
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+// Totals per eval shape (rows with kind cb, name eval and a shape column), most shown chars first.
+export function summarizeShapes(text) {
+  const rows = new Map();
+  for (const line of text.split("\n")) {
+    const [, , kind, name, , shown, shape] = line.split("\t");
+    if (kind !== "cb" || name !== "eval" || !shape) continue;
+    const r = rows.get(shape) ?? { shape, calls: 0, shown: 0 };
+    r.calls++;
+    r.shown += Number(shown) || 0;
+    rows.set(shape, r);
+  }
+  return [...rows.values()].sort((a, b) => b.shown - a.shown);
+}
+
+export function formatShapes(rows, top = 15) {
+  const head = `${"shown".padStart(10)} ${"calls".padStart(6)}  script shape (quoted literals removed)`;
+  return [head, ...rows.slice(0, top).map((r) => `${String(r.shown).padStart(10)} ${String(r.calls).padStart(6)}  ${r.shape}`)].join("\n");
+}
 
 export function summarizeUsage(text) {
   const rows = new Map();
