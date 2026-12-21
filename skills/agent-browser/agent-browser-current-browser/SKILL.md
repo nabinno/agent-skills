@@ -55,7 +55,7 @@ For one-time setup, host-specific commands, group behavior, Slack links, and tro
 
 Names resolve as `domain/op`, bare op, then (read-only helpers only, `side_effects: none`) a unique prefix or substring; agent-browser commands always win. An ambiguous word prints the candidates.
 
-cb trims large results by the kind of call: a full-page `snapshot` to 12000 chars (with a hint toward `digest`/`locate`), scoped snapshots, `get`, `diff` and `eval` to 40000, everything else untouched. A trimmed result ends with a notice; `CB_MAX=<n>` changes the cap, `CB_MAX=0` returns everything. `cb --stats` and `cb --hot` summarize output sizes from `~/.cache/cb/usage.tsv` (command names and sizes only, never arguments; `CB_LOG=0` turns it off).
+cb trims large results by the kind of call: a full-page `snapshot` to 12000 chars (with a hint toward `digest`/`locate`), scoped snapshots, `get`, `diff` and `eval` to 40000, everything else untouched. A trimmed result ends with a notice; `CB_MAX=<n>` changes the cap, `CB_MAX=0` returns everything. `cb --stats` and `cb --hot` summarize output sizes from `~/.cache/cb/usage.tsv` (command names and sizes; for `eval` also the script's shape with quoted literals removed, listed by `cb --eval-shapes`; `CB_LOG=0` turns it off).
 
 Prefer an existing helper over re-exploring the same workflow. When a workflow is likely to recur, extract it and save to `~/.local/share/cb/helpers/<domain>/`.
 
