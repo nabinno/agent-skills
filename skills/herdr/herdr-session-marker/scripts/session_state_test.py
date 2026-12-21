@@ -32,6 +32,27 @@ else:
 '''
 
 
+def sync_output(marker, root, agent, status, command):
+    (root / "herdr").write_text(FAKE_HERDR, encoding="utf-8")
+    (root / "herdr").chmod(0o755)
+    (root / "renamed").unlink(missing_ok=True)
+    env = os.environ.copy()
+    env.update(
+        HOME=str(root),
+        XDG_RUNTIME_DIR=str(root),
+        HERDR_BIN_PATH=str(root / "herdr"),
+        HERDR_PANE_ID="p1",
+        TEST_AGENT=agent,
+        TEST_STATUS=status,
+        TEST_SCREEN="",
+        TEST_RENAMES=str(root / "renamed"),
+    )
+    result = subprocess.run(["bash", str(marker), *command], text=True, capture_output=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert not (root / "renamed").exists(), "dry-run or skip must not rename"
+    return result.stdout
+
+
 def run(marker, root, agent, status, screen, command, expected, input_text=""):
     env = os.environ.copy()
     env.update(
@@ -69,6 +90,13 @@ with tempfile.TemporaryDirectory() as tmp:
     run(MARKER, root, "codex", "done", empty_codex, ["sync", "--dry-run"], "○")
     run(MARKER, root, "codex", "done", empty_codex + "\n› hello", ["sync", "--dry-run"], "●")
 
+    run(MARKER, root, "cursor", "idle", "", ["hook", "cursor", "sessionStart"], "○", "{}")
+    run(MARKER, root, "cursor", "idle", "", ["hook", "cursor", "beforeSubmitPrompt"], "●", "{}")
+    run(MARKER, root, "cursor", "working", "", ["sync", "--dry-run", "--agent", "cursor"], "●")
+    run(MARKER, root, "cursor", "idle", "", ["sync", "--dry-run", "--agent", "cursor", "--others", "fresh"], "○")
+    skipped = sync_output(MARKER, root, "cursor", "idle", ["sync", "--dry-run", "--agent", "cursor"])
+    assert "skip p1 (cursor, idle)" in skipped, skipped
+
     settings = [root / ".gemini" / "antigravity-cli" / "settings.json",
                 root / ".gemini-work" / "antigravity-cli" / "settings.json"]
     for path in settings:
@@ -78,11 +106,23 @@ with tempfile.TemporaryDirectory() as tmp:
     env.update(HOME=str(root), CODEX_HOME=str(root / "codex"), GROK_HOME=str(root / "grok"),
                CLAUDE_CONFIG_DIR=str(root / "claude"), GEMINI_CONFIG_DIR=str(root / "gemini-config"),
                ANTIGRAVITY_CLI_CONFIG_DIR=str(root / "agy-config"), ANTIGRAVITY_CLI_DATA_DIR=str(settings[0].parent))
+    cursor_hooks = root / ".cursor" / "hooks.json"
+    cursor_hooks.parent.mkdir()
+    cursor_hooks.write_text(json.dumps({"version": 1, "hooks": {"sessionStart": [{"type": "command", "command": "echo user-hook"}]}}), encoding="utf-8")
+
     subprocess.run(["bash", str(MARKER), "install"], env=env, check=True, capture_output=True, text=True)
     for path in settings:
         command = json.loads(path.read_text(encoding="utf-8"))["statusLine"]["command"]
         assert "herdr-session-marker statusline agy --wrap-b64" in command, (path, command)
+    installed = json.loads(cursor_hooks.read_text(encoding="utf-8"))
+    assert installed["version"] == 1, installed
+    assert [h["command"] for h in installed["hooks"]["sessionStart"]][0] == "echo user-hook", installed
+    assert installed["hooks"]["sessionStart"][-1]["command"].endswith("herdr-session-marker hook cursor sessionStart"), installed
+    assert installed["hooks"]["beforeSubmitPrompt"][0]["command"].endswith("herdr-session-marker hook cursor beforeSubmitPrompt"), installed
+
     subprocess.run(["bash", str(MARKER), "uninstall"], env=env, check=True, capture_output=True, text=True)
     for path in settings:
         command = json.loads(path.read_text(encoding="utf-8"))["statusLine"]["command"]
         assert command == "echo original", (path, command)
+    assert json.loads(cursor_hooks.read_text(encoding="utf-8")) == {
+        "version": 1, "hooks": {"sessionStart": [{"type": "command", "command": "echo user-hook"}]}}

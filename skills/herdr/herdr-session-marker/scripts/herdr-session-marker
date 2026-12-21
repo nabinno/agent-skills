@@ -15,7 +15,7 @@
 #   herdr-session-marker set <pane_id> fresh|session
 #   herdr-session-marker unmark [<pane_id>|--all]   remove markers (pane name cleared)
 #   herdr-session-marker install | uninstall    register hooks in Claude Code, Codex,
-#                                               Grok, and Antigravity CLI
+#                                               Grok, Antigravity CLI, and Cursor Agent
 #   herdr-session-marker status                 list agent panes with their marker
 set -uo pipefail
 
@@ -101,7 +101,8 @@ hook() {
         "") if launched_as_resume; then state=session; else state=fresh; fi ;;
         *) state=session ;;
       esac ;;
-    UserPromptSubmit | PreInvocation) state=session ;;
+    sessionStart) state=fresh ;;                        # Cursor Agent: fires for a new chat only, never on resume
+    UserPromptSubmit | PreInvocation | beforeSubmitPrompt) state=session ;;  # beforeSubmitPrompt: Cursor Agent
     *) exit 0 ;;
   esac
   if mark_pane "$HERDR_PANE_ID" "$state" && [ "$agent" = agy ]; then
@@ -272,7 +273,7 @@ sync_all() {
       *) die "unknown option: $1" ;;
     esac
   done
-  case "$only_agent" in "" | claude | codex | grok | agy) ;; *) die "unknown agent: $only_agent" ;; esac
+  case "$only_agent" in "" | claude | codex | grok | agy | cursor) ;; *) die "unknown agent: $only_agent" ;; esac
   case "$others" in fresh | session | skip) ;; *) die "--others must be fresh, session, or skip" ;; esac
   have_herdr || die "herdr not found"
 
@@ -355,6 +356,24 @@ edit_grouped_hooks() {
       else . end
     | if (.hooks | length) == 0 then del(.hooks) else . end
   ' "$file" >"$tmp" && mv "$tmp" "$file"
+}
+
+# Cursor Agent: ~/.cursor/hooks.json is {"version": 1, "hooks": {Event: [{type, command}]}}
+# with flat entries (no matcher groups). Cursor rejects a file without "version"
+# or "hooks", so "hooks" stays even when it ends up empty.
+edit_cursor_hooks() {
+  local file="$1" mode="$2" tmp
+  [ -f "$file" ] || echo '{"version": 1}' >"$file"
+  tmp="$(mktemp)"
+  jq --arg self "$SELF" --arg mode "$mode" '
+    def ours: (.command // "") | contains("herdr-session-marker");
+    .version = (.version // 1)
+    | .hooks = ((.hooks // {}) | with_entries(.value |= map(select(ours | not))) | with_entries(select((.value | length) > 0)))
+    | if $mode == "install" then
+        reduce ("sessionStart", "beforeSubmitPrompt") as $ev (.;
+          .hooks[$ev] = ((.hooks[$ev] // []) + [{type: "command", command: ($self + " hook cursor " + $ev)}]))
+      else . end
+  ' "$file" >"$tmp" && mv "$tmp" "$file" || { rm -f "$tmp"; return 1; }
 }
 
 # Install/uninstall our Antigravity CLI statusLine in one settings.json.
@@ -458,6 +477,15 @@ install_all() {
   for d in "${agy_dirs[@]}"; do
     [ -d "$d" ] && edit_agy_statusline "$d/settings.json" "$mode"
   done
+
+  # Cursor Agent: user-level hooks. sessionStart marks a new chat fresh, and
+  # beforeSubmitPrompt marks the chat in use. Only when ~/.cursor exists.
+  d="$HOME/.cursor"
+  f="$d/hooks.json"
+  if [ -d "$d" ] && { [ "$mode" = install ] || [ -f "$f" ]; }; then
+    [ -f "$f" ] && cp "$f" "$f.bak-herdr-session-marker"
+    edit_cursor_hooks "$f" "$mode" && echo "$mode: $f"
+  fi
 }
 
 # ---------------------------------------------------------------- main
