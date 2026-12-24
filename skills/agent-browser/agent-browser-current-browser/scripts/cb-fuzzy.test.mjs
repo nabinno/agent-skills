@@ -106,6 +106,18 @@ test("usage rows with a shape: eval totals per shape, other commands unaffected"
   assert.match(formatShapes(summarizeShapes(rows.join("\n")), 1), /^\s+shown\s+calls\s+script shape/m);
 });
 
+test("helper-internal eval rows: kept out of the agent's eval shapes, listed as their own kind", () => {
+  const rows = [
+    usageLine({ at: 1000, session: "cb-a", kind: "cb", name: "eval", rawChars: 100, shownChars: 100, shape: "a(?)" }),
+    usageLine({ at: 2000, session: "cb-a", kind: "internal", name: "eval", rawChars: 9000, shownChars: 9000, shape: "document.querySelector(?).innerText" }),
+    usageLine({ at: 3000, session: "cb-a", kind: "internal", name: "eval", rawChars: 4000, shownChars: 4000, shape: "a(?)" }),
+  ];
+  assert.deepEqual(summarizeShapes(rows.join("\n")), [{ shape: "a(?)", calls: 1, shown: 100 }]);
+  const usage = summarizeUsage(rows.join("\n"));
+  assert.equal(usage.find((r) => r.kind === "internal" && r.name === "eval").shown, 13000);
+  assert.equal(usage.find((r) => r.kind === "cb" && r.name === "eval").shown, 100);
+});
+
 test("a real bundled helper header parses with side_effects and is reachable by prefix", async () => {
   const { readFileSync } = await import("node:fs");
   const meta = parseMeta(readFileSync(new URL("../helpers/common/digest", import.meta.url), "utf8"));
