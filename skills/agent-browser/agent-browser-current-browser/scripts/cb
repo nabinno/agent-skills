@@ -32,8 +32,9 @@
 //   cb --index [domain]                      one line per helper (bundled ../helpers, then
 //                                            ~/.local/share/cb/helpers, which overrides)
 //   cb --stats | cb --hot                    output sizes per command from ~/.cache/cb/usage.tsv
-//                                            (names and sizes; CB_LOG=0 turns it off)
-//   cb --eval-shapes [n]                     the n eval scripts with the most output, by shape
+//                                            (names and sizes; calls a helper makes for itself are kind
+//                                            "internal" and stay out of --hot; CB_LOG=0 turns it off)
+//   cb --eval-shapes [n]                     the n eval scripts with the most output, by shape, agent calls only
 //                                            (the script with quoted literals removed, 60 chars; no selectors, URLs or ids)
 //   Full-page snapshot output is trimmed to 12000 chars, other reads to 40000; CB_MAX=<n> overrides, 0 = full.
 //
@@ -1102,7 +1103,10 @@ function cmdEvalShapes(top) {
 function runHelper(session, helper, args) {
   process.env.CB = fileURLToPath(import.meta.url);
   process.env.CB_SESSION = session;
+  // cb calls the helper makes for itself inherit this and are logged as kind "internal", not as the agent's calls
+  process.env.CB_IN_HELPER = helper.name;
   const r = run(helper.path, args, { timeout: 600, stdio: ["inherit", "pipe", "inherit"], maxBuffer: 64 << 20 });
+  delete process.env.CB_IN_HELPER;
   process.stdout.write(r.out);
   logUsage(session, "helper", helper.name, [...r.out].length, [...r.out].length);
   return r.code ?? 1;
@@ -1123,7 +1127,8 @@ function passthrough(session, argv, exit = true) {
   if (cut.trimmed) process.stdout.write(`\n${trimNotice([...cut.text].length, cut.total)}\n`);
   // eval: the script's shape only (quoted literals removed); "--stdin" and other options carry no script
   const shape = argv[0] === "eval" ? (argv[1] && !argv[1].startsWith("-") ? evalShape(argv[1]) : "(stdin)") : "";
-  logUsage(session, "cb", argv[0], cut.total, [...cut.text].length, shape);
+  // a helper's own calls are "internal": their output goes into the helper, not into the agent's context
+  logUsage(session, process.env.CB_IN_HELPER ? "internal" : "cb", argv[0], cut.total, [...cut.text].length, shape);
   if (exit) process.exit(r.code ?? 1);
   return r.code ?? 1;
 }
