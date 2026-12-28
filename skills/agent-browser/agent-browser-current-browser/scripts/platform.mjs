@@ -369,6 +369,14 @@ export function checkTcp(url, timeoutMs = 3000) {
   });
 }
 
+export function tcpAccessHint(error, kind = hostKind()) {
+  if (["EPERM", "EACCES"].includes(error?.code))
+    return "実行環境がローカルTCP接続を禁止しています。Codexのサンドボックス内なら、cbをsandbox_permissions=require_escalatedで再実行してください。このエラーはChromeの設定変更では解消しません。";
+  return kind === "wsl"
+    ? "Chromeは自動起動しません。WSLのmirrored設定とChromeのリモートデバッグ設定を確認してください。"
+    : "Chromeは自動起動しません。Chromeのリモートデバッグ設定を確認してください。";
+}
+
 export async function doctor() {
   const failures = [];
   const kind = hostKind();

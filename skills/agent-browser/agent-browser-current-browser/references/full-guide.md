@@ -300,6 +300,12 @@ so just pass the permalink as is.
   `DevToolsActivePort` works. Don't treat the 404 as "debugging is off";
   treat `cdp --check`'s TCP-level result and an actual `agent-browser
   connect` attempt as the real signals.
+- **`EPERM` / `EACCES` on local TCP** means the command's execution sandbox
+  blocked the socket. In Codex, rerun the same `cb` command with
+  `exec_command` and `sandbox_permissions: "require_escalated"`; use that
+  permission from the first call when the environment says network access is
+  restricted. This error does not indicate that Chrome's remote debugging
+  toggle is off.
 - **A stale `agent-browser` daemon from an earlier, unrelated session** can
   own its own separate (headless or headed) Chrome and confuse things. Check
   `agent-browser session list` / `ps aux | grep agent-browser` if a connect

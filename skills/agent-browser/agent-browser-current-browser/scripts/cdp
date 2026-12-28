@@ -3,12 +3,7 @@
 // session unless invoked with no flags (that execs `agent-browser connect`).
 // Host selection lives in platform.mjs.
 
-import { checkTcp, chromeWebSocketUrl, hostKind, run } from "./platform.mjs";
-
-const hint =
-  hostKind() === "wsl"
-    ? "Chromeは自動起動しません。WSLのmirrored設定とChromeのリモートデバッグ設定を確認してください。"
-    : "Chromeは自動起動しません。Chromeのリモートデバッグ設定を確認してください。";
+import { checkTcp, chromeWebSocketUrl, run, tcpAccessHint } from "./platform.mjs";
 
 try {
   const url = chromeWebSocketUrl();
@@ -31,6 +26,6 @@ try {
   }
 } catch (error) {
   console.error(error.message ?? error);
-  console.error(hint);
+  console.error(tcpAccessHint(error));
   process.exit(1);
 }
