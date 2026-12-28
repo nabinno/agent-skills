@@ -32,7 +32,7 @@ Use this when the request is about the browser you already have open (「今開�
 
 The agent uses `cb ensure <unique-chat-name>`, reuses the printed session name across turns, and lets the session idle out. `done` detaches only when the group is finished; tabs stay open.
 
-If `cb` reports `EPERM` or `EACCES` for local TCP, the command's execution sandbox blocked the connection. In Codex, rerun browser-touching `cb` commands with `sandbox_permissions: "require_escalated"`. This error is separate from Chrome's remote debugging permission dialog.
+If `cb` reports `EPERM` or `EACCES` for local TCP, the execution environment blocked the connection. Allow local TCP access in that environment and rerun `cb`. This error is separate from Chrome's remote debugging permission dialog.
 
 ## Run it yourself
 

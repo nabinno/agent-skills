@@ -10,7 +10,8 @@ import { run, chromeWebSocketUrl, pidAlive, spawnDetached, tcpAccessHint } from 
 test("permission errors point to the execution sandbox, not Chrome settings", () => {
   for (const code of ["EPERM", "EACCES"]) {
     const hint = tcpAccessHint({ code }, "wsl");
-    assert.match(hint, /sandbox_permissions=require_escalated/);
+    assert.match(hint, /実行環境で接続を許可/);
+    assert.match(hint, /コマンドを再実行/);
     assert.doesNotMatch(hint, /mirrored/);
   }
   assert.match(tcpAccessHint({ code: "ECONNREFUSED" }, "wsl"), /mirrored/);
