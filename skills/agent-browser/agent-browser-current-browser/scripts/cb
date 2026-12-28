@@ -56,7 +56,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bridgeDir, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached } from "./platform.mjs";
+import { bridgeDir, checkTcp, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached, tcpAccessHint } from "./platform.mjs";
 import { SESSION_RE, ensureDecision } from "./cb-session.mjs";
 import { capText, classify, evalShape, formatIndex, formatShapes, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
@@ -1138,6 +1138,17 @@ function passthrough(session, argv, exit = true) {
 const [first, ...rest] = process.argv.slice(2);
 try {
   sweepStates();
+  // A sandbox may block loopback TCP with EPERM. Check in this process before
+  // launching the hub, so a blocked socket cannot look like a denied Chrome dialog.
+  if (first && !["-h", "--help", "--index", "--stats", "--hot", "--eval-shapes", "install-bridge"].includes(first)
+      && !(first === "hub" && [undefined, "status", "stop"].includes(rest[0]))) {
+    const hub = readHub();
+    try {
+      await checkTcp(hub?.url ?? chromeUrl());
+    } catch (error) {
+      die(`could not reach ${hub ? "cb-hub" : "Chrome's CDP port"}: ${error.message}\n${tcpAccessHint(error)}`);
+    }
+  }
   if (!first || first === "-h" || first === "--help") {
     const src = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n");
     console.log(src.slice(1, src.findIndex((l) => l.startsWith("import"))).map((l) => l.replace(/^\/\/ ?/, "")).join("\n").trim());

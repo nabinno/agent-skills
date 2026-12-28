@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { SESSION_RE, isValidSession, ensureDecision, withPrefix } from "./cb-session.mjs";
+
+test("hub start checks TCP before launching a Chrome connection", () => {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), "cb-preflight-"));
+  try {
+    const cb = fileURLToPath(new URL("./cb", import.meta.url));
+    const r = spawnSync(process.execPath, [cb, "hub", "start"], {
+      encoding: "utf8",
+      env: { ...process.env, XDG_CACHE_HOME: cache, CDP_URL: "ws://127.0.0.1:1/devtools/browser/fixture" },
+    });
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /could not reach Chrome's CDP port/);
+    assert.doesNotMatch(r.stderr, /connecting to Chrome/);
+    assert.equal(fs.existsSync(path.join(cache, "cb", "hub.json")), false);
+  } finally {
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+});
 
 test("session name validation matches cb's rule", () => {
   for (const ok of ["cb-1208074227-e31bb9", "cb-tf-freee", "cb-a_b-C9"]) {

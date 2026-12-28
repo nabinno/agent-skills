@@ -5,7 +5,16 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { run, chromeWebSocketUrl, pidAlive, spawnDetached } from "./platform.mjs";
+import { run, chromeWebSocketUrl, pidAlive, spawnDetached, tcpAccessHint } from "./platform.mjs";
+
+test("permission errors point to the execution sandbox, not Chrome settings", () => {
+  for (const code of ["EPERM", "EACCES"]) {
+    const hint = tcpAccessHint({ code }, "wsl");
+    assert.match(hint, /sandbox_permissions=require_escalated/);
+    assert.doesNotMatch(hint, /mirrored/);
+  }
+  assert.match(tcpAccessHint({ code: "ECONNREFUSED" }, "wsl"), /mirrored/);
+});
 
 test("native execution preserves arguments, input, exit codes and timeout", () => {
   const args = ["日本語", "", 'a"b', "a&b", "%PATH%", "!test!", "C:\\space path\\"];
