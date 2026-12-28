@@ -73,9 +73,9 @@ sessions collide. Use `cb` (next section).
 
 ## Concurrency: always use your own pinned session (via `cb`)
 
-Several agents (parallel Claude Code sessions, subagents, Codex, …) may be
-attached to the same real Chrome at once. Bare `agent-browser` commands all
-go to the shared **`default` session**: one daemon, one "active tab", one set
+Several agent sessions may be attached to the same real Chrome at once. Bare
+`agent-browser` commands all go to the shared **`default` session**: one daemon,
+one "active tab", one set
 of `@eN` refs. Two agents there will navigate each other's tab, invalidate
 each other's refs, and `close`/kill each other's daemon. That is the
 "バッティング" failure mode.
@@ -301,11 +301,10 @@ so just pass the permalink as is.
   treat `cdp --check`'s TCP-level result and an actual `agent-browser
   connect` attempt as the real signals.
 - **`EPERM` / `EACCES` on local TCP** means the command's execution sandbox
-  blocked the socket. In Codex, rerun the same `cb` command with
-  `exec_command` and `sandbox_permissions: "require_escalated"`; use that
-  permission from the first call when the environment says network access is
-  restricted. This error does not indicate that Chrome's remote debugging
-  toggle is off.
+  blocked the socket. Allow local TCP access in the current execution
+  environment, then rerun the same `cb` command. Obtain this permission before
+  the first browser command when network access is known to be restricted.
+  This error does not indicate that Chrome's remote debugging toggle is off.
 - **A stale `agent-browser` daemon from an earlier, unrelated session** can
   own its own separate (headless or headed) Chrome and confuse things. Check
   `agent-browser session list` / `ps aux | grep agent-browser` if a connect
