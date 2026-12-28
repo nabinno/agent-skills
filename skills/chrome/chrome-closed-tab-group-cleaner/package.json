@@ -1,0 +1,19 @@
+{
+  "name": "chrome-closed-tab-group-cleaner",
+  "version": "1.0.0",
+  "description": "List and bulk-delete closed Chrome saved tab groups from a local profile store.",
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "chrome-closed-tab-group-cleaner": "./bin/chrome-closed-tab-group-cleaner.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "classic-level": "^1.4.1"
+  }
+}

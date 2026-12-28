@@ -14,6 +14,8 @@ directory keeps the `{tool-name}-{skill-name}` naming pattern.
 skills/
   agent-browser/
     agent-browser-current-browser/
+  chrome/
+    chrome-closed-tab-group-cleaner/
   herdr/
     herdr-<skill-name>/
   pstack/
@@ -57,6 +59,7 @@ real (non-symlink) directory that happens to already exist with the same name.
 ## Skills
 
 - [agent-browser-current-browser](skills/agent-browser/agent-browser-current-browser/README.md) — drive the Chrome or Edge window already open on Windows, from WSL2.
+- [chrome-closed-tab-group-cleaner](skills/chrome/chrome-closed-tab-group-cleaner/README.md) — bulk-delete closed Chrome saved tab groups on unloaded profiles.
 - [herdr-session-marker](skills/herdr/herdr-session-marker/README.md) — mark each LLM CLI pane fresh (○) or in use (●) in the Herdr Go to picker.
 - [herdr-reorder-tabs](skills/herdr/herdr-reorder-tabs/README.md) — reorder tabs in the Herdr session this agent is running in.
 - [herdr-tab-code](skills/herdr/herdr-tab-code/README.md) — prefix Herdr tab names with two-letter codes (`AA`, `AB`, `CA` …) to jump from Go to with `/` + two letters.
