@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capText, classify, evalShape, formatShapes, formatStats, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
+import { argShape, capText, classify, evalShape, formatShapes, formatStats, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
 const H = (name, side_effects = "none") => ({ name, path: `/x/${name}`, meta: { side_effects } });
 const helpers = [H("common/digest"), H("common/locate"), H("common/wait-text"), H("common/wait-for-selector"), H("gmail/list-inbox", "navigates"), H("jira/issue"), H("kintone/record")];
@@ -103,7 +103,28 @@ test("usage rows with a shape: eval totals per shape, other commands unaffected"
     { shape: "b(0)", calls: 1, shown: 50 },
   ]);
   assert.equal(summarizeUsage(rows.join("\n")).find((r) => r.name === "eval").shown, 1050);
-  assert.match(formatShapes(summarizeShapes(rows.join("\n")), 1), /^\s+shown\s+calls\s+script shape/m);
+  assert.match(formatShapes(summarizeShapes(rows.join("\n")), 1), /^\s+shown\s+calls\s+shape/m);
+});
+
+test("argShape keeps the selector, drops quotes and digit runs, cuts to the limit", () => {
+  assert.equal(argShape(["text", '"#main-content"']), "text #main-content");
+  assert.equal(argShape(["-s", "#pageId-3383856607", "-c"]), "-s #pageId-0 -c");
+  assert.equal(argShape(["-s", '[data-x="a b"]']), "-s [data-x=a b]");
+  assert.equal(argShape([]), "");
+  assert.equal(argShape(["abcdef"], 3), "abc");
+});
+
+test("get and snapshot selector rows are summarized as '<name> <shape>'; other commands are not", () => {
+  const rows = [
+    usageLine({ at: 1000, session: "cb-a", kind: "cb", name: "get", rawChars: 500, shownChars: 500, shape: "text #main-content" }),
+    usageLine({ at: 2000, session: "cb-a", kind: "cb", name: "get", rawChars: 100, shownChars: 100, shape: "text #main-content" }),
+    usageLine({ at: 3000, session: "cb-a", kind: "cb", name: "snapshot", rawChars: 900, shownChars: 900, shape: "-s .wiki-content -c" }),
+    usageLine({ at: 4000, session: "cb-a", kind: "cb", name: "type", rawChars: 9, shownChars: 9 }),
+  ];
+  assert.deepEqual(summarizeShapes(rows.join("\n")), [
+    { shape: "snapshot -s .wiki-content -c", calls: 1, shown: 900 },
+    { shape: "get text #main-content", calls: 2, shown: 600 },
+  ]);
 });
 
 test("helper-internal eval rows: kept out of the agent's eval shapes, listed as their own kind", () => {

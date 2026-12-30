@@ -34,8 +34,8 @@
 //   cb --stats | cb --hot                    output sizes per command from ~/.cache/cb/usage.tsv
 //                                            (names and sizes; calls a helper makes for itself are kind
 //                                            "internal" and stay out of --hot; CB_LOG=0 turns it off)
-//   cb --eval-shapes [n]                     the n eval scripts with the most output, by shape, agent calls only
-//                                            (the script with quoted literals removed, 60 chars; no selectors, URLs or ids)
+//   cb --eval-shapes [n]                     the n eval scripts and get/snapshot selectors with the most output, by shape,
+//                                            agent calls only (quoted literals and numbers removed, 60 chars; no URLs, typed text or ids)
 //   Full-page snapshot output is trimmed to 12000 chars, other reads to 40000; CB_MAX=<n> overrides, 0 = full.
 //
 // Slack permalinks given to open/goto/navigate/tab new are rewritten to the web
@@ -58,7 +58,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bridgeDir, checkTcp, chromeUserDataDir, chromeWebSocketUrl, displayPath, pidAlive, run as hostRun, spawnDetached, tcpAccessHint } from "./platform.mjs";
 import { SESSION_RE, ensureDecision } from "./cb-session.mjs";
-import { capText, classify, evalShape, formatIndex, formatShapes, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
+import { argShape, capText, classify, evalShape, formatIndex, formatShapes, formatStats, heavyHint, mergeLayers, parseMeta, resolveHelper, summarizeShapes, summarizeUsage, trimNotice, usageLine, wantsHelper } from "./cb-fuzzy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE_DIR = path.resolve(HERE, "../cb-bridge");
@@ -1125,8 +1125,10 @@ function passthrough(session, argv, exit = true) {
   const cut = capText(r.out, policy.cap);
   process.stdout.write(cut.text);
   if (cut.trimmed) process.stdout.write(`\n${trimNotice([...cut.text].length, cut.total)}\n`);
-  // eval: the script's shape only (quoted literals removed); "--stdin" and other options carry no script
-  const shape = argv[0] === "eval" ? (argv[1] && !argv[1].startsWith("-") ? evalShape(argv[1]) : "(stdin)") : "";
+  // eval: the script's shape only (quoted literals removed); "--stdin" and other options carry no script.
+  // get and snapshot: the shape of the selector argument (argShape); other commands (type, fill, keyboard) log no arguments.
+  const shape = argv[0] === "eval" ? (argv[1] && !argv[1].startsWith("-") ? evalShape(argv[1]) : "(stdin)")
+    : ["get", "snapshot"].includes(argv[0]) ? (argShape(argv.slice(1)) || "(no args)") : "";
   // a helper's own calls are "internal": their output goes into the helper, not into the agent's context
   logUsage(session, process.env.CB_IN_HELPER ? "internal" : "cb", argv[0], cut.total, [...cut.text].length, shape);
   if (exit) process.exit(r.code ?? 1);
