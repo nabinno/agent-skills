@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# name: common/node-text
+# description: innerText of the first element matching a CSS selector, line breaks kept, cut to max chars; use it instead of `get text` or an eval of innerText, which print the whole node
+# inputs: selector, [max chars=3000; 0 = all]
+# outputs: the text on stdout; a TRUNCATED note on stderr when it is cut; exit 2 when no element matches the selector
+# side_effects: none
+# The node is read and normalized inside the page; only the first max chars cross to the shell.
+set -euo pipefail
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_lib.sh"
+SEL="${1:?selector required}"
+MAX="${2:-3000}"
+[[ "$MAX" =~ ^[0-9]+$ ]] || { echo "max chars must be a non-negative integer" >&2; exit 2; }
+js="(()=>{const el=document.querySelector($(jstr "$SEL"));if(!el)return 'ERR none';const all=(el.innerText||'').replace(/[ \t\u00a0]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();const max=$MAX;return 'OK '+all.length+'\n'+(max>0?all.slice(0,max):all)})()"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+# CB_MAX=0 keeps cb's 40k cap from cutting a full node; a file, not a pipe, avoids the 64KB pipe-exit truncation.
+CB_MAX=0 "$CB" "$CB_SESSION" eval "$js" > "$tmp" || { echo "eval failed for selector: $SEL" >&2; exit 1; }
+out=$(unquote < "$tmp")
+[[ "$out" != "ERR none" ]] || { echo "no element matches: $SEL" >&2; exit 2; }
+[[ "$out" == "OK "* ]] || { echo "unexpected output: ${out:0:200}" >&2; exit 1; }
+total=${out%%$'\n'*}
+total=${total#OK }
+body=""
+if [[ "$out" == *$'\n'* ]]; then body=${out#*$'\n'}; fi
+printf '%s\n' "$body"
+if (( MAX > 0 && total > MAX )); then
+  echo "TRUNCATED: showing $MAX of $total chars; raise max or pass 0 for all" >&2
+fi
